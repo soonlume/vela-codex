@@ -13,6 +13,12 @@ import {
   cancelFingerprint,
   clearFingerprintHistory,
 } from './fingerprint.mjs';
+import {
+  defaultTokenPricingConfig,
+  normalizeTokenPricingConfig,
+  scanCodexTokens,
+  computeApiValuation,
+} from './token-pricing.mjs';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -124,6 +130,7 @@ function defaultLedger() {
       weeksPerMonth: 30 / 7,
       fxRate: 7.25,
     },
+    tokenPricing: defaultTokenPricingConfig(),
     accounts: {},
   };
 }
@@ -139,7 +146,30 @@ function loadLedger() {
       weeksPerMonth: Number(s.weeksPerMonth) > 0 ? Number(s.weeksPerMonth) : def.settings.weeksPerMonth,
       fxRate: Number(s.fxRate) > 0 ? Number(s.fxRate) : def.settings.fxRate,
     },
+    tokenPricing: normalizeTokenPricingConfig(saved.tokenPricing),
     accounts: saved.accounts && typeof saved.accounts === 'object' ? saved.accounts : {},
+  };
+}
+
+async function buildTokenPricingSummary(ledgerInput) {
+  const ledger = ledgerInput || loadLedger();
+  const ledgerSummary = computeLedgerSummary(ledger);
+  const usage = await scanCodexTokens(MAIN_CODEX_DIR);
+  const val = computeApiValuation(usage, ledger.tokenPricing, ledger.settings.fxRate);
+  const costCny = ledgerSummary.totals.costCny;
+  const fx = ledgerSummary.settings.fxRate || 7.25;
+  const netProfitCny = val.active.cnyValue - costCny;
+  const roiRatio = costCny > 0 ? val.active.cnyValue / costCny : null;
+  return {
+    ...val,
+    totals: {
+      costCny,
+      cnyValue: val.active.cnyValue,
+      usdValue: val.active.usdValue,
+      netProfitCny: Math.round(netProfitCny * 100) / 100,
+      netProfitUsd: Math.round((netProfitCny / fx) * 100) / 100,
+      roiRatio: roiRatio !== null ? Math.round(roiRatio * 100) / 100 : null,
+    },
   };
 }
 
@@ -1563,7 +1593,32 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/ledger') {
-      return sendJson(res, 200, computeLedgerSummary());
+      const ledger = syncLiveAccountsIntoLedger();
+      const summary = computeLedgerSummary(ledger);
+      const tokenPricing = await buildTokenPricingSummary(ledger);
+      return sendJson(res, 200, { ...summary, tokenPricing });
+    }
+
+    if (req.method === 'GET' && p === '/api/ledger/tokens') {
+      const ledger = loadLedger();
+      return sendJson(res, 200, { ok: true, tokenPricing: await buildTokenPricingSummary(ledger) });
+    }
+
+    if (req.method === 'POST' && p === '/api/ledger/token-pricing') {
+      const body = await readBody(req);
+      const ledger = loadLedger();
+      const cur = normalizeTokenPricingConfig(ledger.tokenPricing);
+      const next = normalizeTokenPricingConfig({
+        mode: body.mode !== undefined ? body.mode : cur.mode,
+        selectedModels: body.selectedModels ? { ...cur.selectedModels, ...body.selectedModels } : cur.selectedModels,
+        overrides: body.resetOverrides ? {} : (body.overrides !== undefined ? body.overrides : cur.overrides),
+        custom: body.custom ? { ...cur.custom, ...body.custom } : cur.custom,
+      });
+      ledger.tokenPricing = next;
+      saveLedger(ledger);
+      const summary = computeLedgerSummary(ledger);
+      const tokenPricing = await buildTokenPricingSummary(ledger);
+      return sendJson(res, 200, { ok: true, ledger: { ...summary, tokenPricing }, tokenPricing });
     }
 
     if (req.method === 'POST' && p === '/api/ledger/settings') {

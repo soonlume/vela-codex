@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node src/server.mjs",
-    "check": "node --check src/server.mjs && node --check src/fingerprint.mjs",
+    "check": "node --check src/server.mjs && node --check src/fingerprint.mjs && node --check src/token-pricing.mjs",
     "test": "python tests/audit_and_test.py",
     "build:icon": "python scripts/make-vela-ico.py assets/vela.ico"
   },

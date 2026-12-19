@@ -29,6 +29,7 @@ def test_syntax():
     js_files = [
         os.path.join(REPO_ROOT, "src", "server.mjs"),
         os.path.join(REPO_ROOT, "src", "fingerprint.mjs"),
+        os.path.join(REPO_ROOT, "src", "token-pricing.mjs"),
     ]
     for jf in js_files:
         subprocess.run(["node", "--check", jf], check=True)
@@ -201,6 +202,36 @@ def test_secret_and_pii_scan():
     print("[PASS] Zero-leak secret & PII scan across all repository files")
 
 
+def test_token_pricing_module():
+    tp_uri = pathlib.Path(os.path.join(REPO_ROOT, "src", "token-pricing.mjs")).as_uri()
+    script = f"""
+import {{ computeApiValuation, defaultTokenPricingConfig }} from '{tp_uri}';
+const usage = {{
+  sessionCount: 1, totalTurns: 10, totalTokens: 1100000,
+  totalInput: 1000000, uncachedInput: 100000, totalCached: 900000,
+  totalCacheWrite: 0, totalOutput: 100000, totalReasoning: 0, totalOver272k: 0, cacheHitRate: 90,
+  models: [{{ model: 'gpt-6.3-astra', turns: 10, input: 1000000, uncachedInput: 100000, cached: 900000, cacheWrite: 0, output: 100000, totalTokens: 1100000, cacheHitRate: 90 }}],
+}};
+const cfg = defaultTokenPricingConfig();
+cfg.mode = 'chatgpt';
+const r1 = computeApiValuation(usage, cfg, 7.25);
+// 0.1*8 + 0.9*0.4 + 0.1*40 = 0.8 + 0.36 + 4.0 = 5.16
+if (Math.abs(r1.active.usdValue - 5.16) > 0.001) throw new Error('Expected 5.16, got ' + r1.active.usdValue);
+
+cfg.mode = 'custom';
+cfg.custom = {{ name: 'MyRate', input: 1, cached: 0.1, cacheWrite: 0, output: 2 }};
+const r2 = computeApiValuation(usage, cfg, 7.0);
+// 0.1*1 + 0.9*0.1 + 0.1*2 = 0.39
+if (Math.abs(r2.active.usdValue - 0.39) > 0.001) throw new Error('Expected 0.39, got ' + r2.active.usdValue);
+console.log('TOKEN_PRICING_OK');
+"""
+    res = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True)
+    if res.returncode != 0:
+        raise AssertionError(f"token pricing test failed:\n{res.stdout}\n{res.stderr}")
+    assert "TOKEN_PRICING_OK" in res.stdout
+    print("[PASS] token-pricing.mjs multi-vendor & custom API pricing tests")
+
+
 def test_docs_and_skill_integrity():
     required = [
         "AGENTS.md",
@@ -251,6 +282,7 @@ if __name__ == "__main__":
     test_syntax()
     test_replace_ip_flow_and_block_yaml()
     test_fingerprint_verdict_logic()
+    test_token_pricing_module()
     test_docs_and_skill_integrity()
     test_ico_generation_and_json_validity()
     test_secret_and_pii_scan()

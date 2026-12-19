@@ -686,6 +686,86 @@
   .mini-input:focus { background: #fff; border-color: var(--ink); }
   .mini-input.note { width: 170px; font-family: inherit; }
 
+  .mini-input.note { width: 170px; font-family: inherit; }
+
+  /* Pricing Mode & Token API Valuation */
+  .pricing-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .pricing-subbar {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .pricing-subbar.open { display: flex; }
+  .tp-summary-line {
+    font-size: 12px;
+    color: var(--ink-2);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-cmp-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (max-width: 760px) { .tp-cmp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tp-cmp-chip {
+    background: var(--surface-soft);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 11px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+  .tp-cmp-chip:hover { border-color: var(--line-strong); background: #eef0f4; }
+  .tp-cmp-chip.active { background: var(--green-bg); border-color: var(--green-btn); }
+  .tp-cmp-k { font-size: 11px; color: var(--ink-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tp-cmp-v { font-size: 13.5px; color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+  .tp-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-table th, .tp-table td {
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .tp-table th { color: var(--ink-3); font-weight: 700; }
+  .tp-rate-input {
+    width: 72px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .tp-rate-input:focus { background: #fff; border-color: var(--ink); outline: none; }
+  .tp-note-muted {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    line-height: 1.5;
+  }
+
   /* Fingerprint Checker (Page 3) */
   .fp-select {
     width: 100%;
@@ -1106,14 +1186,42 @@
         </div>
       </div>
 
+      <!-- 6-Mode Pricing Switcher -->
+      <div class="pricing-bar" id="pricingModeStrip">
+        <span style="font-size:12px;font-weight:700;color:var(--ink-3);margin-right:2px">计价口径：</span>
+        <button class="proxy-chip btn-sm active" data-mode="plus" onclick="switchPricingMode('plus')">Plus 周额度</button>
+        <button class="proxy-chip btn-sm" data-mode="chatgpt" onclick="switchPricingMode('chatgpt')">ChatGPT</button>
+        <button class="proxy-chip btn-sm" data-mode="claude" onclick="switchPricingMode('claude')">Claude</button>
+        <button class="proxy-chip btn-sm" data-mode="gemini" onclick="switchPricingMode('gemini')">Gemini</button>
+        <button class="proxy-chip btn-sm" data-mode="deepseek" onclick="switchPricingMode('deepseek')">DeepSeek</button>
+        <button class="proxy-chip btn-sm" data-mode="custom" onclick="switchPricingMode('custom')">自定义</button>
+      </div>
+
+      <div class="pricing-subbar" id="pricingModelSubbar">
+        <select id="tpModelSelect" class="fp-select" style="width:auto;min-width:230px;padding:6px 10px;font-size:12.5px" onchange="changeVendorModel()"></select>
+        <button class="btn-soft btn-sm" id="btnRefreshTokens" onclick="refreshCodexTokens()">刷新 Token</button>
+        <button class="btn-soft btn-sm" onclick="toggleLedgerPanel('tpPriceTablePanel')">编辑单价表</button>
+        <span id="tpVendorHint" style="font-size:11.5px;color:var(--ink-3)"></span>
+      </div>
+
+      <div class="pricing-subbar" id="pricingCustomSubbar">
+        <label class="mini-field"><span>名称</span><input id="tpCustomName" class="mini-input note" style="width:120px" type="text" placeholder="自定义名称" /></label>
+        <label class="mini-field"><span>输入$/M</span><input id="tpCustomIn" class="tp-rate-input" type="number" step="0.01" min="0" /></label>
+        <label class="mini-field"><span>缓存读$/M</span><input id="tpCustomCached" class="tp-rate-input" type="number" step="0.001" min="0" /></label>
+        <label class="mini-field"><span>缓存写$/M</span><input id="tpCustomWrite" class="tp-rate-input" type="number" step="0.01" min="0" /></label>
+        <label class="mini-field"><span>输出$/M</span><input id="tpCustomOut" class="tp-rate-input" type="number" step="0.01" min="0" /></label>
+        <button class="btn-primary btn-sm" onclick="saveCustomPricing()">保存自定义价</button>
+        <button class="btn-soft btn-sm" onclick="refreshCodexTokens()">刷新 Token</button>
+      </div>
+
       <div class="kpi-grid">
         <div class="kpi-item">
-          <span class="kpi-label">净收益（产出 − 成本）</span>
+          <span class="kpi-label" id="kpiNetLabel">净收益（产出 − 成本）</span>
           <span class="kpi-val green" id="kpiNetCny">¥0.00</span>
           <span class="kpi-sub" id="kpiNetSub">折合 $0.00</span>
         </div>
         <div class="kpi-item">
-          <span class="kpi-label">官方等值总产出</span>
+          <span class="kpi-label" id="kpiValLabel">官方等值总产出</span>
           <span class="kpi-val" id="kpiCny">¥0.00</span>
           <span class="kpi-sub" id="kpiUsd">$0.00 · 0.00 周</span>
         </div>
@@ -1123,10 +1231,27 @@
           <span class="kpi-sub" id="kpiAccCount">共 0 个账号</span>
         </div>
         <div class="kpi-item">
-          <span class="kpi-label">Plus 官方折算口径</span>
+          <span class="kpi-label" id="kpiRateLabel">Plus 官方折算口径</span>
           <span class="kpi-val" id="kpiPerWeek">$4.67 / 周</span>
           <span class="kpi-sub" id="kpiFormula">$20/月 ÷ 4.29 次/月</span>
         </div>
+      </div>
+
+      <!-- Collapsible Vendor API Rate Editor -->
+      <div class="ledger-cfg" id="tpPriceTablePanel">
+        <div class="row-between" style="margin-bottom:8px">
+          <div class="proxy-strip" id="tpEditorTabs">
+            <button class="proxy-chip btn-sm active" data-vendor="chatgpt" onclick="renderPriceEditorTable('chatgpt')">ChatGPT</button>
+            <button class="proxy-chip btn-sm" data-vendor="claude" onclick="renderPriceEditorTable('claude')">Claude</button>
+            <button class="proxy-chip btn-sm" data-vendor="gemini" onclick="renderPriceEditorTable('gemini')">Gemini</button>
+            <button class="proxy-chip btn-sm" data-vendor="deepseek" onclick="renderPriceEditorTable('deepseek')">DeepSeek</button>
+          </div>
+          <div class="btn-group">
+            <button class="btn-soft btn-sm" onclick="resetVendorOverrides()">恢复官方默认</button>
+            <button class="btn-primary btn-sm" onclick="saveVendorOverrides()">保存单价</button>
+          </div>
+        </div>
+        <div id="tpEditorTableWrap"></div>
       </div>
 
       <!-- Collapsible Settings Panel -->
@@ -1178,6 +1303,17 @@
           <span style="font-size:12px;color:var(--ink-3)">补录的账号默认标记为「已移出」，自动并入总成本与净收益计算</span>
         </div>
       </div>
+    </div>
+
+    <!-- Local Codex Token Usage Summary & Cross-Vendor Quick Compare -->
+    <div class="card" id="tpSummaryCard" style="display:none">
+      <div class="row-between" style="margin-bottom:6px">
+        <div class="card-label" style="margin-bottom:0">本机 Codex 总 Token 实测与四家横比（点击卡片切换口径）</div>
+        <span style="font-size:11.5px;color:var(--ink-3)" id="tpScanMeta">读取中...</span>
+      </div>
+      <div class="tp-summary-line" id="tpUsageLine">—</div>
+      <div class="tp-cmp-grid" id="tpCmpGrid"></div>
+      <div class="tp-note-muted" id="tpLegacyNote" style="display:none"></div>
     </div>
 
     <div class="toolbar">
@@ -1273,6 +1409,8 @@
 let statusData = null;
 let ipConfigData = null;
 let ledgerData = null;
+let tokenPricingData = null;
+let activeEditorVendor = 'chatgpt';
 let healthMap = {};
 let parsed = { email: '', pass: '', secret: '' };
 let currentTotp = '';
@@ -1295,7 +1433,11 @@ function switchPage(page) {
   document.getElementById('tabLedger').classList.toggle('active', activePage === 'ledger');
   document.getElementById('tabFingerprint').classList.toggle('active', activePage === 'fingerprint');
   if (activePage === 'ledger') {
-    api('/api/ledger').then((d) => { ledgerData = d; renderLedger(); }).catch(() => {});
+    api('/api/ledger').then((d) => {
+      ledgerData = d;
+      if (d.tokenPricing) tokenPricingData = d.tokenPricing;
+      renderLedger();
+    }).catch(() => {});
   } else if (activePage === 'fingerprint') {
     loadFingerprintStatus();
   }
@@ -1498,22 +1640,122 @@ function renderLedger() {
   if (!ledgerData || !ledgerData.totals || !ledgerData.settings) return;
   const t = ledgerData.totals;
   const s = ledgerData.settings;
+  const tp = tokenPricingData;
+  const tpMode = (tp && tp.activeMode) || 'plus';
+  const isApiMode = tp && tpMode !== 'plus';
+
+  document.querySelectorAll('#pricingModeStrip .proxy-chip').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === tpMode);
+  });
+
+  const modelSub = document.getElementById('pricingModelSubbar');
+  const customSub = document.getElementById('pricingCustomSubbar');
+  if (modelSub) modelSub.classList.toggle('open', Boolean(isApiMode && tpMode !== 'custom'));
+  if (customSub) customSub.classList.toggle('open', Boolean(isApiMode && tpMode === 'custom'));
+
+  if (tp && isApiMode && tpMode !== 'custom') {
+    const vMeta = tp.catalog && tp.catalog[tpMode];
+    const sel = document.getElementById('tpModelSelect');
+    if (vMeta && sel) {
+      const opts = [];
+      if (tpMode === 'chatgpt') {
+        opts.push('<option value="auto">按会话实际模型自动匹配</option>');
+      }
+      for (const [mk, mv] of Object.entries(vMeta.models || {})) {
+        const rateTxt = mv.input !== null && mv.output !== null ? `$${mv.input}/$${mv.cached ?? mv.input}/$${mv.output}` : '待补价';
+        opts.push(`<option value="${escapeHtml(mk)}">${escapeHtml(mv.label)}（${escapeHtml(rateTxt)}）</option>`);
+      }
+      sel.innerHTML = opts.join('');
+      const curKey = tp.config && tp.config.selectedModels && tp.config.selectedModels[tpMode];
+      if (curKey && [...sel.options].some((o) => o.value === curKey)) sel.value = curKey;
+    }
+    const hint = document.getElementById('tpVendorHint');
+    if (hint && vMeta) hint.textContent = vMeta.note || '';
+  }
+
+  if (tp && tpMode === 'custom') {
+    const c = tp.config && tp.config.custom;
+    if (c && !document.activeElement?.id?.startsWith('tpCustom')) {
+      document.getElementById('tpCustomName').value = c.name || '';
+      document.getElementById('tpCustomIn').value = c.input ?? 0;
+      document.getElementById('tpCustomCached').value = c.cached ?? 0;
+      document.getElementById('tpCustomWrite').value = c.cacheWrite ?? 0;
+      document.getElementById('tpCustomOut').value = c.output ?? 0;
+    }
+  }
 
   const netEl = document.getElementById('kpiNetCny');
-  const sign = t.netProfitCny >= 0 ? '+' : '-';
-  netEl.textContent = `${sign}¥${Math.abs(t.netProfitCny).toFixed(2)}`;
-  netEl.className = `kpi-val ${t.netProfitCny >= 0 ? 'green' : 'red'}`;
-  const roiTxt = t.roiRatio !== null ? ` · 回本率 ${(t.roiRatio * 100).toFixed(0)}%` : ' · 请在下方填成本';
-  document.getElementById('kpiNetSub').textContent = `折合 ${sign}$${Math.abs(t.netProfitUsd).toFixed(2)}${roiTxt}`;
+  if (isApiMode) {
+    const apiUsd = Number(tp.active.usdValue || 0);
+    const apiCny = apiUsd * s.fxRate;
+    const apiNetCny = apiCny - t.costCny;
+    const apiNetUsd = apiNetCny / s.fxRate;
+    const apiRoi = t.costCny > 0 ? apiCny / t.costCny : null;
+    const sign = apiNetCny >= 0 ? '+' : '-';
+    const u = tp.usage || {};
+    document.getElementById('kpiNetLabel').textContent = '总净收益（API 总产出 − 总成本）';
+    netEl.textContent = `${sign}¥${Math.abs(apiNetCny).toFixed(2)}`;
+    netEl.className = `kpi-val ${apiNetCny >= 0 ? 'green' : 'red'}`;
+    const roiTxt = apiRoi !== null ? ` · 回本率 ${(apiRoi * 100).toFixed(0)}%` : ' · 请在下方填成本';
+    document.getElementById('kpiNetSub').textContent = `折合 ${sign}$${Math.abs(apiNetUsd).toFixed(2)}${roiTxt}`;
 
-  document.getElementById('kpiCny').textContent = `¥${t.cnyValue.toFixed(2)}`;
-  document.getElementById('kpiUsd').textContent = `$${t.usdValue.toFixed(2)} · ${t.weeksUsed.toFixed(2)} 周 (${(t.monthEquivalent * 100).toFixed(1)}%月卡)`;
+    document.getElementById('kpiValLabel').textContent = 'API 等值总产出（按实测 Token）';
+    document.getElementById('kpiCny').textContent = `¥${apiCny.toFixed(2)}`;
+    document.getElementById('kpiUsd').textContent = `$${apiUsd.toFixed(2)} · ${((u.totalTokens || 0) / 1e6).toFixed(2)}M Token（缓存 ${u.cacheHitRate ?? 0}%）`;
+
+    document.getElementById('kpiRateLabel').textContent = '当前 API 计价口径';
+    const r = tp.active.rate;
+    document.getElementById('kpiPerWeek').textContent = r && r.input !== null ? `$${r.input} / $${r.cached ?? r.input} / $${r.output}` : '按实际模型匹配';
+    const unp = tp.active.unpricedModels && tp.active.unpricedModels.length ? ` · 含待补价：${tp.active.unpricedModels.join(',')}` : '';
+    document.getElementById('kpiFormula').textContent = `${tp.active.label}${unp}`;
+  } else {
+    document.getElementById('kpiNetLabel').textContent = '净收益（产出 − 成本）';
+    const sign = t.netProfitCny >= 0 ? '+' : '-';
+    netEl.textContent = `${sign}¥${Math.abs(t.netProfitCny).toFixed(2)}`;
+    netEl.className = `kpi-val ${t.netProfitCny >= 0 ? 'green' : 'red'}`;
+    const roiTxt = t.roiRatio !== null ? ` · 回本率 ${(t.roiRatio * 100).toFixed(0)}%` : ' · 请在下方填成本';
+    document.getElementById('kpiNetSub').textContent = `折合 ${sign}$${Math.abs(t.netProfitUsd).toFixed(2)}${roiTxt}`;
+
+    document.getElementById('kpiValLabel').textContent = '官方等值总产出';
+    document.getElementById('kpiCny').textContent = `¥${t.cnyValue.toFixed(2)}`;
+    document.getElementById('kpiUsd').textContent = `$${t.usdValue.toFixed(2)} · ${t.weeksUsed.toFixed(2)} 周 (${(t.monthEquivalent * 100).toFixed(1)}%月卡)`;
+
+    document.getElementById('kpiRateLabel').textContent = 'Plus 官方折算口径';
+    document.getElementById('kpiPerWeek').textContent = `$${s.usdPerWeek.toFixed(2)} / 周`;
+    document.getElementById('kpiFormula').textContent = `$${s.monthlyUsd}/月 ÷ ${s.weeksPerMonth.toFixed(2)} 次/月（≈ ¥${s.cnyPerWeek.toFixed(1)}/周）`;
+  }
+
+  const tpCard = document.getElementById('tpSummaryCard');
+  if (tp && tp.usage && tpCard) {
+    tpCard.style.display = 'block';
+    const u = tp.usage;
+    document.getElementById('tpScanMeta').textContent = `已扫描 ${u.sessionCount} 个会话 · ${u.totalTurns} 轮`;
+    document.getElementById('tpUsageLine').textContent =
+      `精确总计 ${((u.totalTokens || 0) / 1e6).toFixed(2)}M Token ｜ 未缓存输入 ${(u.uncachedInput / 1e6).toFixed(2)}M ｜ 缓存命中读 ${(u.totalCached / 1e6).toFixed(2)}M（${u.cacheHitRate}%）｜ 输出（含推理）${(u.totalOutput / 1e6).toFixed(2)}M ｜ >272K 请求 ${u.totalOver272k || 0} 次`;
+    const cmpWrap = document.getElementById('tpCmpGrid');
+    if (cmpWrap && Array.isArray(tp.comparisons)) {
+      cmpWrap.innerHTML = tp.comparisons.map((c) => {
+        const isAct = tpMode === c.mode;
+        return `
+          <button class="tp-cmp-chip ${isAct ? 'active' : ''}" onclick="switchPricingMode('${escapeAttr(c.mode)}')">
+            <span class="tp-cmp-k">${escapeHtml(c.label.replace(' · 按实际模型自动匹配', '（自动）'))}</span>
+            <span class="tp-cmp-v">¥${(c.usdValue * s.fxRate).toFixed(2)} <span style="font-size:11px;font-weight:500;color:var(--ink-3)">($${c.usdValue.toFixed(2)})</span></span>
+          </button>`;
+      }).join('');
+    }
+    const leg = document.getElementById('tpLegacyNote');
+    if (leg) {
+      if (u.legacyNoFileCount > 0) {
+        leg.style.display = 'block';
+        leg.textContent = `注：另有 ${u.legacyNoFileCount} 条较早线程在 SQLite 中仅保留总 Token（${(u.legacyNoFileTokens / 1e6).toFixed(2)}M），本地已无 JSONL 明细文件，未计入上方精确 API 金额。`;
+      } else {
+        leg.style.display = 'none';
+      }
+    }
+  }
 
   document.getElementById('kpiCostCny').textContent = `¥${t.costCny.toFixed(2)}`;
   document.getElementById('kpiAccCount').textContent = `共 ${t.accountCount} 个号（在库 ${t.activeCount} · 移出 ${t.deletedCount}${t.bannedCount ? ` · 封号 ${t.bannedCount}` : ''}）`;
-
-  document.getElementById('kpiPerWeek').textContent = `$${s.usdPerWeek.toFixed(2)} / 周`;
-  document.getElementById('kpiFormula').textContent = `$${s.monthlyUsd}/月 ÷ ${s.weeksPerMonth.toFixed(2)} 次/月（≈ ¥${s.cnyPerWeek.toFixed(1)}/周）`;
 
   const tabBtn = document.getElementById('tabLedger');
   if (tabBtn) tabBtn.textContent = `收益账本 (${t.accountCount})`;
@@ -1603,7 +1845,7 @@ function renderLedger() {
 }
 
 function toggleLedgerPanel(panelId) {
-  ['ledgerCfg', 'ledgerAddForm'].forEach((id) => {
+  ['ledgerCfg', 'ledgerAddForm', 'tpPriceTablePanel'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     if (id === panelId) el.classList.toggle('open');
@@ -1613,6 +1855,154 @@ function toggleLedgerPanel(panelId) {
     document.getElementById('cfgMonthlyUsd').value = ledgerData.settings.monthlyUsd;
     document.getElementById('cfgWeeksPerMonth').value = Number(ledgerData.settings.weeksPerMonth.toFixed(2));
     document.getElementById('cfgFxRate').value = ledgerData.settings.fxRate;
+  } else if (panelId === 'tpPriceTablePanel' && tokenPricingData) {
+    const v = ['chatgpt', 'claude', 'gemini', 'deepseek'].includes(tokenPricingData.activeMode)
+      ? tokenPricingData.activeMode
+      : activeEditorVendor;
+    renderPriceEditorTable(v);
+  }
+}
+
+async function switchPricingMode(mode) {
+  try {
+    const r = await api('/api/ledger/token-pricing', {
+      method: 'POST',
+      body: JSON.stringify({ mode }),
+    });
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    if (r.ledger) ledgerData = r.ledger;
+    renderLedger();
+    toast(mode === 'plus' ? '已切回 Plus 周额度折算' : `已切换计价口径：${tokenPricingData.active.label}`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function changeVendorModel() {
+  if (!tokenPricingData) return;
+  const mode = tokenPricingData.activeMode;
+  const sel = document.getElementById('tpModelSelect');
+  if (!sel || !['chatgpt', 'claude', 'gemini', 'deepseek'].includes(mode)) return;
+  try {
+    const r = await api('/api/ledger/token-pricing', {
+      method: 'POST',
+      body: JSON.stringify({ selectedModels: { [mode]: sel.value } }),
+    });
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    if (r.ledger) ledgerData = r.ledger;
+    renderLedger();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function saveCustomPricing() {
+  const custom = {
+    name: document.getElementById('tpCustomName').value.trim() || '自定义 API 单价',
+    input: Number(document.getElementById('tpCustomIn').value || 0),
+    cached: Number(document.getElementById('tpCustomCached').value || 0),
+    cacheWrite: Number(document.getElementById('tpCustomWrite').value || 0),
+    output: Number(document.getElementById('tpCustomOut').value || 0),
+  };
+  try {
+    const r = await api('/api/ledger/token-pricing', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'custom', custom }),
+    });
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    if (r.ledger) ledgerData = r.ledger;
+    renderLedger();
+    toast('已保存自定义 API 单价并重新算账', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function refreshCodexTokens() {
+  const btn = document.getElementById('btnRefreshTokens');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-btn"></span>扫描中...'; }
+  try {
+    const r = await api('/api/ledger/tokens');
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    renderLedger();
+    toast(`已同步本机 ${tokenPricingData.usage.sessionCount} 个会话 Token`, 'ok');
+  } catch (e) {
+    toast('扫描 Token 失败: ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '刷新 Token'; }
+  }
+}
+
+function renderPriceEditorTable(vendor) {
+  if (!tokenPricingData || !tokenPricingData.catalog || !tokenPricingData.catalog[vendor]) return;
+  activeEditorVendor = vendor;
+  document.querySelectorAll('#tpEditorTabs .proxy-chip').forEach((b) => {
+    b.classList.toggle('active', b.dataset.vendor === vendor);
+  });
+  const vMeta = tokenPricingData.catalog[vendor];
+  const rows = Object.entries(vMeta.models || {}).map(([mk, mv], idx) => `
+    <tr data-model-key="${escapeHtml(mk)}">
+      <td><strong>${escapeHtml(mv.label)}</strong><div style="font-size:10.5px;color:var(--ink-3)">${escapeHtml(mk)}</div></td>
+      <td><input class="tp-rate-input" id="tpeIn_${idx}" type="number" step="0.01" min="0" value="${mv.input !== null ? mv.input : ''}" placeholder="未填" /></td>
+      <td><input class="tp-rate-input" id="tpeCa_${idx}" type="number" step="0.001" min="0" value="${mv.cached !== null ? mv.cached : ''}" placeholder="未填" /></td>
+      <td><input class="tp-rate-input" id="tpeCw_${idx}" type="number" step="0.01" min="0" value="${mv.cacheWrite !== null ? mv.cacheWrite : 0}" /></td>
+      <td><input class="tp-rate-input" id="tpeOut_${idx}" type="number" step="0.01" min="0" value="${mv.output !== null ? mv.output : ''}" placeholder="未填" /></td>
+    </tr>`).join('');
+  document.getElementById('tpEditorTableWrap').innerHTML = `
+    <div style="font-size:11.5px;color:var(--ink-3);margin-bottom:4px">${escapeHtml(vMeta.note || '')}（单位：USD / 100 万 Token）</div>
+    <table class="tp-table">
+      <thead><tr><th>模型</th><th>未缓存输入</th><th>缓存命中读</th><th>缓存写</th><th>输出(含推理)</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+async function saveVendorOverrides() {
+  if (!tokenPricingData) return;
+  const vendor = activeEditorVendor;
+  const trs = document.querySelectorAll('#tpEditorTableWrap tbody tr');
+  const vendorMap = {};
+  trs.forEach((tr, idx) => {
+    const mk = tr.dataset.modelKey;
+    const valOrNull = (id) => {
+      const s = document.getElementById(id).value.trim();
+      return s === '' ? null : Number(s);
+    };
+    vendorMap[mk] = {
+      input: valOrNull(`tpeIn_${idx}`),
+      cached: valOrNull(`tpeCa_${idx}`),
+      cacheWrite: valOrNull(`tpeCw_${idx}`) ?? 0,
+      output: valOrNull(`tpeOut_${idx}`),
+    };
+  });
+  const nextOverrides = { ...(tokenPricingData.config.overrides || {}), [vendor]: vendorMap };
+  try {
+    const r = await api('/api/ledger/token-pricing', {
+      method: 'POST',
+      body: JSON.stringify({ overrides: nextOverrides }),
+    });
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    if (r.ledger) ledgerData = r.ledger;
+    renderLedger();
+    renderPriceEditorTable(vendor);
+    toast(`已保存 ${vendor} 单价表并重算总产出`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function resetVendorOverrides() {
+  try {
+    const r = await api('/api/ledger/token-pricing', {
+      method: 'POST',
+      body: JSON.stringify({ resetOverrides: true }),
+    });
+    if (r.tokenPricing) tokenPricingData = r.tokenPricing;
+    if (r.ledger) ledgerData = r.ledger;
+    renderLedger();
+    renderPriceEditorTable(activeEditorVendor);
+    toast('已恢复四家官方默认单价', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
   }
 }
 
