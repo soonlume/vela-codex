@@ -553,7 +553,22 @@
     background: var(--red-bg);
     color: var(--red);
     font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
   }
+  .btn-repair {
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    padding: 5px 11px;
+    font-size: 12px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+  .btn-repair:hover:not(:disabled) { background: #fef2f2; border-color: var(--red); color: var(--red); }
 
   /* Page Tabs */
   .nav-tabs {
@@ -1416,7 +1431,7 @@ let activePage = 'console';
 let loginPollTimer = null;
 let fpData = null;
 let fpPollTimer = null;
-let busyState = { launchFile: '', launchAny: false, checkAll: false, checkFile: '' };
+let busyState = { launchFile: '', launchAny: false, checkAll: false, checkFile: '', repairFile: '' };
 
 function switchPage(page) {
   activePage = ['ledger', 'fingerprint'].includes(page) ? page : 'console';
@@ -2152,7 +2167,13 @@ function renderAccounts() {
           </div>
         </div>`;
     } else if (h && h.state !== 'ok') {
-      bodyHtml = `<div class="acc-error">${escapeHtml(h.detail || h.label)}</div>`;
+      const repairKind = h.repairKind || (h.httpCode === 401 || /HTTP\s*401/i.test(h.detail || '') ? 'auth' : (h.state === 'network_error' ? 'network' : ''));
+      const repairLabel = h.repairLabel || (h.httpCode === 401 || /HTTP\s*401/i.test(h.detail || '') ? '尝试修复 401' : '尝试修复');
+      const isRepairing = busyState.repairFile === acc.file;
+      const repairBtn = repairKind
+        ? `<button class="btn-repair" ${isRepairing ? 'disabled' : ''} onclick="event.stopPropagation(); repairAccount('${escapeAttr(acc.file)}', '${escapeAttr(repairKind)}')">${isRepairing ? '<span class="spinner-btn"></span>修复中...' : escapeHtml(repairLabel)}</button>`
+        : '';
+      bodyHtml = `<div class="acc-error"><span>${escapeHtml(h.detail || h.label)}</span>${repairBtn}</div>`;
     }
 
     const delConfirm = pendingDelete[acc.file];
@@ -2361,6 +2382,34 @@ async function checkHealthOne(file) {
     toast('检测失败: ' + e.message, 'err');
   } finally {
     busyState.checkFile = '';
+    renderAccounts();
+  }
+}
+
+async function repairAccount(file, kind = 'auth') {
+  if (busyState.repairFile) return;
+  busyState.repairFile = file;
+  renderAccounts();
+  toastLoading(kind === 'auth' ? '正在通过隔离通道刷新令牌并复检...' : '正在核验隔离线路并重试体检...');
+  try {
+    const r = await api('/api/account/repair', {
+      method: 'POST',
+      body: JSON.stringify({ file, kind }),
+    });
+    if (r.health) healthMap[file] = r.health;
+    if (r.ledger) {
+      ledgerData = r.ledger;
+      renderLedger();
+    }
+    if (r.repaired) {
+      toast(r.message || '修复成功并复检通过', 'ok');
+    } else {
+      toast(r.message || '自动修复未成功', 'err');
+    }
+  } catch (e) {
+    toast('修复请求失败: ' + e.message, 'err');
+  } finally {
+    busyState.repairFile = '';
     renderAccounts();
   }
 }

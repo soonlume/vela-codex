@@ -1092,6 +1092,9 @@ async function inspectAccountHealth(acc) {
         state: isBanHint ? 'banned' : 'expired',
         label: isBanHint ? '已封号' : '已封号 / 失效',
         detail: `HTTP ${httpCode} · ${String(errCode).slice(0, 80)}`,
+        httpCode,
+        repairKind: isBanHint ? '' : 'auth',
+        repairLabel: httpCode === 401 ? '尝试修复 401' : '尝试修复',
         quota5h: null,
         quota7d: null,
       };
@@ -1101,6 +1104,9 @@ async function inspectAccountHealth(acc) {
       state: 'network_error',
       label: `异常 HTTP ${httpCode}`,
       detail: body.slice(0, 100) || `HTTP ${httpCode}`,
+      httpCode,
+      repairKind: 'network',
+      repairLabel: '尝试修复',
       quota5h: null,
       quota7d: null,
     };
@@ -1109,9 +1115,259 @@ async function inspectAccountHealth(acc) {
     const codeHint = e.code ? `curl ${e.code}` : '超时';
     const cleanDetail = errLine.includes('curl:')
       ? errLine.slice(0, 96)
-      : `上游隔离线路瞬时抖动（${codeHint}），可点「单独体检」重试`;
-    return { state: 'network_error', label: '线路超时', detail: cleanDetail, quota5h: null, quota7d: null };
+      : `上游隔离线路瞬时抖动（${codeHint}），可点「尝试修复」重测`;
+    return {
+      state: 'network_error',
+      label: '线路超时',
+      detail: cleanDetail,
+      httpCode: 0,
+      repairKind: 'network',
+      repairLabel: '尝试修复',
+      quota5h: null,
+      quota7d: null,
+    };
   }
+}
+
+function decodeJwtClaims(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function runCurlRefreshToken(bodyPath) {
+  return new Promise((resolve, reject) => {
+    const cfgLines = [
+      `url = "https://auth.openai.com/oauth/token"`,
+      `proxy = "${escapeCurlQuoted(BRIDGE_URL)}"`,
+      `request = "POST"`,
+      `header = "Content-Type: application/json"`,
+      `header = "Accept: application/json"`,
+      `header = "User-Agent: codex_cli_rs/0.144.1"`,
+      `data-binary = "@${escapeCurlQuoted(bodyPath)}"`,
+      `write-out = "\\n__HTTP_CODE__:%{http_code}"`,
+      '',
+    ].join('\n');
+
+    const child = spawn('curl.exe', ['-sS', '--compressed', '--max-time', '18', '--config', '-'], {
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, TEMP: TEMP_DIR, TMP: TEMP_DIR },
+    });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+      reject(new Error('refresh timeout'));
+    }, 22000);
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) return reject(new Error(stderr.trim() || `curl exit ${code}`));
+      resolve(stdout);
+    });
+    child.stdin.end(cfgLines, 'utf8');
+  });
+}
+
+async function repairAccount401(file) {
+  const base = safeFileName(file);
+  const all = listAccountFiles();
+  const acc = all.find((a) => a.file === base);
+  if (!acc) throw new Error('未找到该账号凭证文件');
+  if (!acc.refreshToken) {
+    return {
+      ok: false,
+      repaired: false,
+      reason: 'missing_refresh_token',
+      message: '凭证缺少 refresh_token，无法自动刷新，请重新通过「+ 添加新号」登录',
+    };
+  }
+
+  // Circuit breaker: strictly verify isolated exit IP != mainProtectedIp
+  const ipCheck = await fetchIsolatedIp();
+  if (!ipCheck.ok || !ipCheck.safe) {
+    return {
+      ok: false,
+      repaired: false,
+      reason: 'proxy_blocked',
+      message: !ipCheck.ok
+        ? `当前隔离代理「${ipCheck.proxyName}」未连通，已阻断刷新（绝不回退默认出口）`
+        : `防串台熔断：出口 IP (${ipCheck.ip}) 与受保护主力 IP 相同，已阻断刷新`,
+    };
+  }
+
+  const accessClaims = decodeJwtClaims(acc.accessToken) || {};
+  const idClaims = decodeJwtClaims(acc.idToken) || {};
+  const audFirst = Array.isArray(idClaims.aud) ? idClaims.aud[0] : idClaims.aud;
+  const clientId = String(accessClaims.client_id || audFirst || 'app_EMoamEEZ73f0CkXaXp7hrann');
+
+  fs.mkdirSync(TEMP_DIR, { recursive: true });
+  const bodyPath = path.join(TEMP_DIR, `vela-rf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`);
+  let stdout = '';
+  try {
+    fs.writeFileSync(bodyPath, JSON.stringify({
+      client_id: clientId,
+      grant_type: 'refresh_token',
+      refresh_token: acc.refreshToken,
+    }), 'utf8');
+    stdout = await runCurlRefreshToken(bodyPath);
+  } catch (e) {
+    return {
+      ok: false,
+      repaired: false,
+      reason: 'network_error',
+      message: `刷新请求网络超时或代理异常（${String(e.message || e).slice(0, 80)}），未修改原凭证，请稍后再试`,
+    };
+  } finally {
+    try { if (fs.existsSync(bodyPath)) fs.unlinkSync(bodyPath); } catch {}
+  }
+
+  const marker = '\n__HTTP_CODE__:';
+  const idx = stdout.lastIndexOf(marker);
+  const body = idx >= 0 ? stdout.slice(0, idx).trim() : stdout.trim();
+  const httpCode = idx >= 0 ? Number(stdout.slice(idx + marker.length).trim()) : 0;
+  let parsed = null;
+  try { parsed = JSON.parse(body); } catch {}
+
+  if (httpCode !== 200 || !parsed || !parsed.access_token) {
+    const errCode = parsed?.error?.code || parsed?.error?.message || parsed?.error || parsed?.detail || `HTTP ${httpCode}`;
+    const errText = String(errCode).slice(0, 120);
+    const low = (errText + ' ' + body).toLowerCase();
+    const isRevoked =
+      low.includes('invalid_grant') ||
+      low.includes('refresh_token_reused') ||
+      low.includes('refresh_token_expired') ||
+      low.includes('refresh_token_invalidated') ||
+      low.includes('token_revoked') ||
+      low.includes('account_deactivated') ||
+      low.includes('user_deactivated') ||
+      low.includes('deactivated');
+    return {
+      ok: false,
+      repaired: false,
+      reason: isRevoked ? 'revoked' : 'refresh_failed',
+      httpCode,
+      message: isRevoked
+        ? `无法自动修复（${errText}）：refresh_token 已失效或账号已被官方吊销/封禁，需重新登录或换号`
+        : `刷新失败（HTTP ${httpCode} · ${errText}），原凭证未改动`,
+    };
+  }
+
+  const rawObj = readJsonSafe(acc.fullPath) || {};
+  const nowIso = new Date().toISOString();
+  const newAccessClaims = decodeJwtClaims(parsed.access_token) || {};
+  const nextExpired = Number.isFinite(Number(newAccessClaims.exp))
+    ? new Date(Number(newAccessClaims.exp) * 1000).toISOString()
+    : (parsed.expires_in ? new Date(Date.now() + Number(parsed.expires_in) * 1000).toISOString() : rawObj.expired || '');
+
+  const updatedObj = {
+    ...rawObj,
+    access_token: parsed.access_token,
+    id_token: parsed.id_token || rawObj.id_token || '',
+    refresh_token: parsed.refresh_token || rawObj.refresh_token || '',
+    last_refresh: nowIso,
+    expired: nextExpired,
+    proxy_url: BRIDGE_URL,
+  };
+  fs.writeFileSync(acc.fullPath, JSON.stringify(updatedObj, null, 2), 'utf8');
+
+  const activeAuth = peekAuthInfo(MAIN_CODEX_AUTH);
+  if (
+    isDisposableAccount(activeAuth.accountId, activeAuth.email) &&
+    ((acc.accountId && activeAuth.accountId === acc.accountId) || (acc.email && activeAuth.email.toLowerCase() === acc.email.toLowerCase()))
+  ) {
+    const mainObj = readJsonSafe(MAIN_CODEX_AUTH) || { auth_mode: 'chatgpt', OPENAI_API_KEY: null, tokens: {} };
+    mainObj.tokens = {
+      ...(mainObj.tokens || {}),
+      access_token: updatedObj.access_token,
+      id_token: updatedObj.id_token,
+      refresh_token: updatedObj.refresh_token,
+      account_id: updatedObj.account_id || acc.accountId,
+    };
+    mainObj.last_refresh = nowIso;
+    fs.writeFileSync(MAIN_CODEX_AUTH, JSON.stringify(mainObj, null, 2), 'utf8');
+  }
+
+  const recheckAcc = {
+    ...acc,
+    accessToken: updatedObj.access_token,
+    idToken: updatedObj.id_token,
+    refreshToken: updatedObj.refresh_token,
+    lastRefresh: nowIso,
+    expired: nextExpired,
+  };
+  const health = {
+    file: acc.file,
+    email: acc.email,
+    active: acc.active,
+    ...(await inspectAccountHealth(recheckAcc)),
+  };
+  const ledger = recordLedgerFromHealthResults([health]);
+  const repaired = health.state === 'ok' || health.state === 'limited';
+  return {
+    ok: true,
+    repaired,
+    exitIp: ipCheck.ip,
+    health,
+    ledger: computeLedgerSummary(ledger),
+    message: repaired
+      ? `已通过隔离通道 (${ipCheck.ip}) 刷新令牌并复检通过：${health.label}`
+      : `令牌已刷新，但复检仍异常：${health.detail || health.label}`,
+  };
+}
+
+async function repairAccountNetwork(file) {
+  const base = safeFileName(file);
+  const all = listAccountFiles();
+  const acc = all.find((a) => a.file === base);
+  if (!acc) throw new Error('未找到该账号凭证文件');
+
+  const ipCheck = await fetchIsolatedIp();
+  if (!ipCheck.ok) {
+    return {
+      ok: false,
+      repaired: false,
+      reason: 'proxy_down',
+      message: `隔离代理「${ipCheck.proxyName}」(${ipCheck.proxyDisplay}) 未连通，请检查 Clash/路由器或切换前置中转`,
+    };
+  }
+  if (!ipCheck.safe) {
+    return {
+      ok: false,
+      repaired: false,
+      reason: 'proxy_blocked',
+      message: `防串台熔断：出口 IP (${ipCheck.ip}) 与受保护主力 IP 相同，已阻断请求`,
+    };
+  }
+
+  let res = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    res = await inspectAccountHealth(acc);
+    if (res.state !== 'network_error') break;
+    if (attempt < 2) await new Promise((r) => setTimeout(r, 900));
+  }
+  const health = { file: acc.file, email: acc.email, active: acc.active, ...res };
+  const ledger = recordLedgerFromHealthResults([health]);
+  const repaired = health.state === 'ok' || health.state === 'limited';
+  return {
+    ok: repaired,
+    repaired,
+    exitIp: ipCheck.ip,
+    health,
+    ledger: computeLedgerSummary(ledger),
+    message: repaired
+      ? `线路已恢复（出口 ${ipCheck.ip}）：${health.label}`
+      : `隔离出口 ${ipCheck.ip} 已通，但接口仍返回：${health.detail || health.label}${health.repairKind === 'auth' ? '（可再点尝试修复令牌）' : ''}`,
+  };
 }
 
 function safeFileName(file) {
@@ -1696,6 +1952,19 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       moveAccountFile(body.file, Boolean(body.active));
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && p === '/api/account/repair-401') {
+      const body = await readBody(req);
+      return sendJson(res, 200, await repairAccount401(body.file));
+    }
+
+    if (req.method === 'POST' && p === '/api/account/repair') {
+      const body = await readBody(req);
+      const kind = body.kind === 'network' ? 'network' : 'auth';
+      return sendJson(res, 200, kind === 'network'
+        ? await repairAccountNetwork(body.file)
+        : await repairAccount401(body.file));
     }
 
     if (req.method === 'POST' && p === '/api/login/start') {
