@@ -706,35 +706,29 @@
     margin-top: 10px;
   }
   .pricing-subbar.open { display: flex; }
-  .tp-summary-line {
-    font-size: 12px;
-    color: var(--ink-2);
-    line-height: 1.55;
+  /* Compact 4-Metric Token Strip */
+  .tp-compact-card {
+    padding: 11px 16px;
+    margin-bottom: 14px;
+  }
+  .tp-mini-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 640px) { .tp-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tp-mini-item {
+    background: var(--surface-soft);
+    border-radius: 9px;
+    padding: 7px 11px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
     font-variant-numeric: tabular-nums;
   }
-  .tp-cmp-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-    margin-top: 10px;
-  }
-  @media (max-width: 760px) { .tp-cmp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .tp-cmp-chip {
-    background: var(--surface-soft);
-    border: 1.5px solid var(--line);
-    border-radius: 10px;
-    padding: 9px 11px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    text-align: left;
-  }
-  .tp-cmp-chip:hover { border-color: var(--line-strong); background: #eef0f4; }
-  .tp-cmp-chip.active { background: var(--green-bg); border-color: var(--green-btn); }
-  .tp-cmp-k { font-size: 11px; color: var(--ink-3); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tp-cmp-v { font-size: 13.5px; color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+  .tp-mini-k { font-size: 11.5px; color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+  .tp-mini-v { font-size: 13.5px; color: var(--ink); font-weight: 750; white-space: nowrap; }
   .tp-table {
     width: 100%;
     border-collapse: collapse;
@@ -1305,15 +1299,15 @@
       </div>
     </div>
 
-    <!-- Local Codex Token Usage Summary & Cross-Vendor Quick Compare -->
-    <div class="card" id="tpSummaryCard" style="display:none">
-      <div class="row-between" style="margin-bottom:6px">
-        <div class="card-label" style="margin-bottom:0">本机 Codex 总 Token 实测与四家横比（点击卡片切换口径）</div>
-        <span style="font-size:11.5px;color:var(--ink-3)" id="tpScanMeta">读取中...</span>
+    <!-- Compact Token Usage Strip -->
+    <div class="card tp-compact-card" id="tpSummaryCard" style="display:none">
+      <div class="tp-mini-grid">
+        <div class="tp-mini-item"><span class="tp-mini-k">总 Token</span><span class="tp-mini-v" id="tpStatTotal">—</span></div>
+        <div class="tp-mini-item"><span class="tp-mini-k">总输入</span><span class="tp-mini-v" id="tpStatInput">—</span></div>
+        <div class="tp-mini-item"><span class="tp-mini-k">总输出</span><span class="tp-mini-v" id="tpStatOutput">—</span></div>
+        <div class="tp-mini-item"><span class="tp-mini-k">命中率</span><span class="tp-mini-v" id="tpStatHit">—</span></div>
       </div>
-      <div class="tp-summary-line" id="tpUsageLine">—</div>
-      <div class="tp-cmp-grid" id="tpCmpGrid"></div>
-      <div class="tp-note-muted" id="tpLegacyNote" style="display:none"></div>
+      <div class="tp-note-muted" id="tpLegacyNote" style="display:none;margin-top:6px;font-size:11px"></div>
     </div>
 
     <div class="toolbar">
@@ -1729,27 +1723,18 @@ function renderLedger() {
   if (tp && tp.usage && tpCard) {
     tpCard.style.display = 'block';
     const u = tp.usage;
-    document.getElementById('tpScanMeta').textContent = `已扫描 ${u.sessionCount} 个会话 · ${u.totalTurns} 轮`;
-    document.getElementById('tpUsageLine').textContent =
-      `精确总计 ${((u.totalTokens || 0) / 1e6).toFixed(2)}M Token ｜ 未缓存输入 ${(u.uncachedInput / 1e6).toFixed(2)}M ｜ 缓存命中读 ${(u.totalCached / 1e6).toFixed(2)}M（${u.cacheHitRate}%）｜ 输出（含推理）${(u.totalOutput / 1e6).toFixed(2)}M ｜ >272K 请求 ${u.totalOver272k || 0} 次`;
-    const cmpWrap = document.getElementById('tpCmpGrid');
-    if (cmpWrap && Array.isArray(tp.comparisons)) {
-      cmpWrap.innerHTML = tp.comparisons.map((c) => {
-        const isAct = tpMode === c.mode;
-        return `
-          <button class="tp-cmp-chip ${isAct ? 'active' : ''}" onclick="switchPricingMode('${escapeAttr(c.mode)}')">
-            <span class="tp-cmp-k">${escapeHtml(c.label.replace(' · 按实际模型自动匹配', '（自动）'))}</span>
-            <span class="tp-cmp-v">¥${(c.usdValue * s.fxRate).toFixed(2)} <span style="font-size:11px;font-weight:500;color:var(--ink-3)">($${c.usdValue.toFixed(2)})</span></span>
-          </button>`;
-      }).join('');
-    }
+    document.getElementById('tpStatTotal').textContent = `${((u.totalTokens || 0) / 1e6).toFixed(2)}M`;
+    document.getElementById('tpStatInput').textContent = `${((u.totalInput || 0) / 1e6).toFixed(2)}M`;
+    document.getElementById('tpStatOutput').textContent = `${((u.totalOutput || 0) / 1e6).toFixed(2)}M`;
+    document.getElementById('tpStatHit').textContent = `${u.cacheHitRate ?? 0}%`;
     const leg = document.getElementById('tpLegacyNote');
     if (leg) {
       if (u.legacyNoFileCount > 0) {
         leg.style.display = 'block';
-        leg.textContent = `注：另有 ${u.legacyNoFileCount} 条较早线程在 SQLite 中仅保留总 Token（${(u.legacyNoFileTokens / 1e6).toFixed(2)}M），本地已无 JSONL 明细文件，未计入上方精确 API 金额。`;
+        leg.textContent = `已扫描 ${u.sessionCount} 个会话 · ${u.totalTurns} 轮（另有 ${u.legacyNoFileCount} 条旧线程仅存 SQLite 总量 ${(u.legacyNoFileTokens / 1e6).toFixed(2)}M，未纳入精确计费）`;
       } else {
-        leg.style.display = 'none';
+        leg.style.display = 'block';
+        leg.textContent = `已扫描 ${u.sessionCount} 个会话 · ${u.totalTurns} 轮`;
       }
     }
   }
