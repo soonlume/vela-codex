@@ -482,6 +482,74 @@
     word-break: break-all;
     margin-bottom: 6px;
   }
+  .acc-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .acc-name-row .acc-email {
+    margin-bottom: 0;
+  }
+  .acc-mask {
+    font-weight: 500;
+    font-size: 13.5px;
+    color: var(--ink-3);
+  }
+  .btn-note-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+  .btn-note-edit:hover {
+    background: #f3f4f6;
+    color: var(--ink);
+    border-color: var(--line);
+  }
+  .acc-note-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .acc-note-editor-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .acc-note-input {
+    width: 210px;
+    max-width: 100%;
+    padding: 5px 9px;
+    font-size: 13px;
+    font-family: inherit;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    outline: none;
+  }
+  .acc-note-input:focus {
+    border-color: rgba(16, 185, 129, 0.72);
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.14);
+  }
+  .acc-note-full {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    word-break: break-all;
+  }
 
   .badges {
     display: flex;
@@ -1431,7 +1499,11 @@ let activePage = 'console';
 let loginPollTimer = null;
 let fpData = null;
 let fpPollTimer = null;
-let busyState = { launchFile: '', launchAny: false, checkAll: false, checkFile: '', repairFile: '' };
+let fpHistorySig = '';
+let busyState = { launchFile: '', launchAny: false, checkAll: false, checkFile: '', repairFile: '', saveNoteFile: '' };
+let editingNoteFile = '';
+let editingNoteDraft = null;
+const ICON_EDIT = '<svg width="13.5" height="13.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.6 2.4a1.6 1.6 0 0 1 2.2 2.2L5.6 12.8l-3 .8.8-3 8.2-8.2Z"/></svg>';
 
 function switchPage(page) {
   activePage = ['ledger', 'fingerprint'].includes(page) ? page : 'console';
@@ -1613,13 +1685,10 @@ function renderStatus() {
   document.getElementById('btnRestoreMain').disabled = Boolean(nc.isMainAccount);
   document.getElementById('btnRestoreMain').textContent = nc.isMainAccount ? '已是主力号' : '切回主力号';
 
-  if (nc.isMainAccount) {
-    document.getElementById('nativeAccountMeta').textContent = `当前挂载：主力号 ${nc.email || ''} · 共用原 .codex 目录（全部项目与历史完整保留）`;
-  } else if (nc.email) {
-    document.getElementById('nativeAccountMeta').textContent = `当前挂载：${nc.email}（主力凭证已离线锁存保险箱 · 全部原项目完整可见）`;
-  } else {
-    document.getElementById('nativeAccountMeta').textContent = '零反代原生直连 · 共用原 .codex 目录保留全部项目与历史';
+  if (statusData.ledger) {
+    ledgerData = statusData.ledger;
   }
+  renderNativeAccountMeta();
   document.getElementById('nativeExitMeta').textContent = isIsoRun && nc.exitIp ? `隔离出口 ${nc.exitIp}` : '';
 
   const meta = (statusData && statusData.meta) || {};
@@ -1632,10 +1701,10 @@ function renderStatus() {
 
   renderLoginState(statusData.login);
   if (statusData.ledger) {
-    ledgerData = statusData.ledger;
     renderLedger();
   }
   renderAccounts();
+  renderFpSelectors();
 }
 
 function fmtDateShort(ms) {
@@ -1796,7 +1865,7 @@ function renderLedger() {
       <div class="${cardCls}">
         <div class="row-between">
           <div>
-            <div class="acc-email" style="margin-bottom:5px">${escapeHtml(item.email)}</div>
+            <div class="acc-email" style="margin-bottom:5px" ${item.note ? `title="${escapeHtml(item.email)}"` : ''}>${formatAccountHtml(item.email, item.note)}</div>
             <div class="badges">
               ${lifecycleBadge}
               <span class="badge plan">${escapeHtml(item.planType || 'plus')}</span>
@@ -2039,8 +2108,12 @@ async function saveLedgerRow(email, idx) {
       body: JSON.stringify({ email, costCny, manualExtraWeeks, note }),
     });
     ledgerData = r.ledger;
+    if (statusData) statusData.ledger = r.ledger;
     renderLedger();
-    toast(`已保存 ${email} 成本与收益核算`, 'ok');
+    renderNativeAccountMeta();
+    renderAccounts();
+    renderFpSelectors();
+    toast(`已保存 ${formatAccountDisplay(email, note)} 成本与收益核算`, 'ok');
   } catch (e) {
     toast(e.message, 'err');
   }
@@ -2115,6 +2188,150 @@ async function resetLedgerAll() {
   }
 }
 
+function getAccountNote(email) {
+  const key = String(email || '').trim().toLowerCase();
+  if (!key || !ledgerData || !ledgerData.accounts) return '';
+  return String((ledgerData.accounts[key] && ledgerData.accounts[key].note) || '').trim();
+}
+
+function maskAccountEmail(email) {
+  const s = String(email || '').trim();
+  if (!s || s.length <= 12) return s;
+  const at = s.lastIndexOf('@');
+  if (at > 0) {
+    const domain = s.slice(at);
+    if (domain.length <= 18 && at >= 5) return `${s.slice(0, 5)}…${domain}`;
+    if (domain.length <= 18 && at >= 3) return `${s.slice(0, 3)}…${domain}`;
+  }
+  return `${s.slice(0, 5)}…${s.slice(-4)}`;
+}
+
+function formatAccountDisplay(email, explicitNote) {
+  const e = String(email || '').trim();
+  const note = explicitNote !== undefined ? String(explicitNote || '').trim() : getAccountNote(e);
+  if (!note) return e;
+  return `${note}（${maskAccountEmail(e)}）`;
+}
+
+function formatAccountHtml(email, explicitNote) {
+  const e = String(email || '').trim();
+  const note = explicitNote !== undefined ? String(explicitNote || '').trim() : getAccountNote(e);
+  if (!note) return escapeHtml(e);
+  return `${escapeHtml(note)}<span class="acc-mask">（${escapeHtml(maskAccountEmail(e))}）</span>`;
+}
+
+function renderNativeAccountMeta() {
+  const el = document.getElementById('nativeAccountMeta');
+  if (!el) return;
+  const nc = (statusData && statusData.nativeCodex) || {};
+  if (nc.isMainAccount) {
+    el.textContent = `当前挂载：主力号 ${formatAccountDisplay(nc.email || '')} · 共用原 .codex 目录（全部项目与历史完整保留）`;
+    el.title = nc.email && getAccountNote(nc.email) ? nc.email : '';
+  } else if (nc.email) {
+    el.textContent = `当前挂载：${formatAccountDisplay(nc.email)}（主力凭证已离线锁存保险箱 · 全部原项目完整可见）`;
+    el.title = getAccountNote(nc.email) ? nc.email : '';
+  } else {
+    el.textContent = '零反代原生直连 · 共用原 .codex 目录保留全部项目与历史';
+    el.title = '';
+  }
+}
+
+function startEditAccountNote(file) {
+  editingNoteFile = file;
+  editingNoteDraft = null;
+  renderAccounts();
+  requestAnimationFrame(() => {
+    const input = document.getElementById('accNoteInput');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  });
+}
+
+function cancelEditAccountNote() {
+  if (busyState.saveNoteFile) return;
+  editingNoteFile = '';
+  editingNoteDraft = null;
+  renderAccounts();
+}
+
+async function saveAccountNote(file) {
+  if (busyState.saveNoteFile) return;
+  const accounts = (statusData && statusData.accounts) || [];
+  const acc = accounts.find((a) => a.file === file);
+  if (!acc) return;
+  const input = document.getElementById('accNoteInput');
+  const note = input ? input.value.trim().slice(0, 120) : '';
+  editingNoteDraft = note;
+  busyState.saveNoteFile = file;
+  renderAccounts();
+  try {
+    const r = await api('/api/ledger/account', {
+      method: 'POST',
+      body: JSON.stringify({ email: acc.email, note }),
+    });
+    if (r.ledger) {
+      ledgerData = r.ledger;
+      if (statusData) statusData.ledger = r.ledger;
+      renderNativeAccountMeta();
+      renderLedger();
+      renderFpSelectors();
+    }
+    editingNoteFile = '';
+    editingNoteDraft = null;
+    toast(note ? '已保存账号备注' : '已清除账号备注', 'ok');
+  } catch (e) {
+    toast(e.message || '保存备注失败', 'err');
+  } finally {
+    busyState.saveNoteFile = '';
+    renderAccounts();
+  }
+}
+
+function getLatestFpRecord(acc) {
+  const hist = (fpData && Array.isArray(fpData.history)) ? fpData.history : [];
+  if (!hist.length || !acc) return null;
+  const emailLow = String(acc.email || '').toLowerCase();
+  let best = null;
+  for (const rec of hist) {
+    if (!rec) continue;
+    const match = (acc.file && rec.accountFile === acc.file) || (emailLow && String(rec.email || '').toLowerCase() === emailLow);
+    if (!match) continue;
+    if (!best || Number(rec.checkedAt || 0) > Number(best.checkedAt || 0)) best = rec;
+  }
+  return best;
+}
+
+function getFpBadgeHtml(acc) {
+  const rec = getLatestFpRecord(acc);
+  if (!rec || !rec.verdict) return '';
+  const level = rec.verdict.level || 'warn';
+  const rawLabel = String(rec.verdict.label || '');
+  let cls = 'limited';
+  let text = '可能降智';
+  if (level === 'ok') {
+    cls = 'ok';
+    text = '未降智';
+  } else if (level === 'bad') {
+    cls = 'banned';
+    text = '已降智';
+  } else if (/未能完成|非典型/.test(rawLabel)) {
+    cls = 'standby';
+    text = '指纹待重测';
+  }
+  const dt = rec.checkedAt ? new Date(rec.checkedAt) : null;
+  const pad = (n) => String(n).padStart(2, '0');
+  const ts = dt ? `${dt.getMonth() + 1}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}` : '';
+  const tip = [
+    rec.requestedModel ? `模型 ${rec.requestedModel}` : '',
+    rawLabel,
+    ts ? `检测于 ${ts}` : '',
+    '点击查看详情',
+  ].filter(Boolean).join(' · ');
+  return `<span class="badge ${cls}" style="cursor:pointer" title="${escapeHtml(tip)}" onclick="event.stopPropagation(); jumpToFingerprint('${escapeAttr(acc.file)}')">${escapeHtml(text)}</span>`;
+}
+
 function renderAccounts() {
   const wrap = document.getElementById('accountList');
   const accounts = statusData ? statusData.accounts : [];
@@ -2186,16 +2403,35 @@ function renderAccounts() {
       ? '<span class="spinner-btn"></span>体检中...'
       : '单独体检';
 
+    const note = getAccountNote(acc.email);
+    const isEditingNote = editingNoteFile === acc.file;
+    const isSavingNote = busyState.saveNoteFile === acc.file;
+    const draftNote = isEditingNote && editingNoteDraft !== null ? editingNoteDraft : note;
+    const titleHtml = isEditingNote
+      ? `<div class="acc-note-editor">
+          <div class="acc-note-editor-row">
+            <input id="accNoteInput" class="acc-note-input" type="text" maxlength="120" placeholder="输入备注（留空可清除）" value="${escapeHtml(draftNote)}" ${isSavingNote ? 'disabled' : ''} onkeydown="if(event.key==='Enter'){event.preventDefault();saveAccountNote('${escapeAttr(acc.file)}')}else if(event.key==='Escape'){event.preventDefault();cancelEditAccountNote()}" />
+            <button type="button" class="btn-primary btn-sm" ${isSavingNote ? 'disabled' : ''} onclick="saveAccountNote('${escapeAttr(acc.file)}')">${isSavingNote ? '保存中...' : '保存'}</button>
+            <button type="button" class="btn-soft btn-sm" ${isSavingNote ? 'disabled' : ''} onclick="cancelEditAccountNote()">取消</button>
+          </div>
+          <div class="acc-note-full">${escapeHtml(acc.email)}</div>
+        </div>`
+      : `<div class="acc-name-row">
+          <div class="acc-email" ${note ? `title="${escapeHtml(acc.email)}"` : ''}>${formatAccountHtml(acc.email, note)}</div>
+          <button type="button" class="btn-note-edit" title="编辑备注" aria-label="编辑备注" onclick="event.stopPropagation(); startEditAccountNote('${escapeAttr(acc.file)}')">${ICON_EDIT}</button>
+        </div>`;
+
     return `
       <div class="${cardCls}">
         <div class="acc-top">
           <div>
-            <div class="acc-email">${escapeHtml(acc.email)}</div>
+            ${titleHtml}
             <div class="badges">
               ${isRunning ? '<span class="badge active"><span class="dot ok" style="width:6px;height:6px;box-shadow:none"></span>当前使用中 · 原生运行</span>' : ''}
               ${isMounted ? '<span class="badge active">当前已挂载（未启动）</span>' : ''}
               <span class="badge plan">${escapeHtml((h && h.planType) || acc.planType || 'plus')}</span>
               ${stateBadge}
+              ${getFpBadgeHtml(acc)}
             </div>
           </div>
         </div>
@@ -2302,7 +2538,7 @@ async function launchNative(file) {
       body: JSON.stringify(file ? { file } : {}),
     });
     await loadStatus(false);
-    toast(`原生隔离 Codex 已启动（${r.email} · 出口 ${r.ipCheck.ip}）`, 'ok');
+    toast(`原生隔离 Codex 已启动（${formatAccountDisplay(r.email)} · 出口 ${r.ipCheck.ip}）`, 'ok');
   } catch (e) {
     toast(e.message, 'err');
   } finally {
@@ -2335,7 +2571,7 @@ async function restoreMainCodex() {
   try {
     const r = await api('/api/native/restore-main', { method: 'POST', body: JSON.stringify({ launch: true }) });
     await loadStatus(false);
-    toast(`已切回主力号（${r.email || '官方主力'}）并重新启动 Codex`, 'ok');
+    toast(`已切回主力号（${r.email ? formatAccountDisplay(r.email) : '官方主力'}）并重新启动 Codex`, 'ok');
   } catch (e) {
     toast(e.message, 'err');
   } finally {
@@ -2707,7 +2943,7 @@ function renderFpSelectors() {
   const prevAcc = jumpToFingerprint._pendingFile || accSel.value || ((statusData && statusData.nativeCodex && statusData.nativeCodex.file) || '');
   jumpToFingerprint._pendingFile = '';
   accSel.innerHTML = accounts.length
-    ? accounts.map((a) => `<option value="${escapeHtml(a.file)}">${escapeHtml(a.email)}</option>`).join('')
+    ? accounts.map((a) => `<option value="${escapeHtml(a.file)}" title="${escapeHtml(a.email)}">${escapeHtml(formatAccountDisplay(a.email))}</option>`).join('')
     : '<option value="">（无可用隔离账号）</option>';
   if (prevAcc && accounts.some((a) => a.file === prevAcc)) accSel.value = prevAcc;
 
@@ -2780,7 +3016,7 @@ function renderFpState(d) {
     const vLevel = ['ok', 'warn', 'bad'].includes(v.level) ? v.level : 'warn';
     document.getElementById('fpVerdictBox').className = `fp-verdict ${vLevel}`;
     document.getElementById('fpVerdictTitle').textContent = `${v.label || '检测完成'}（${latest.requestedModel} · ${latest.count} 轮 · ${latest.effort}）`;
-    document.getElementById('fpVerdictSub').textContent = `${v.summary || ''}  [账号：${latest.email} · 出口：${latest.exitIp || '—'}${latest.avgFirstByteMs !== null ? ` · 平均首字 ${(latest.avgFirstByteMs / 1000).toFixed(2)}s` : ''}]`;
+    document.getElementById('fpVerdictSub').textContent = `${v.summary || ''}  [账号：${formatAccountDisplay(latest.email)} · 出口：${latest.exitIp || '—'}${latest.avgFirstByteMs !== null ? ` · 平均首字 ${(latest.avgFirstByteMs / 1000).toFixed(2)}s` : ''}]`;
 
     const h = latest.headers || {};
     const actualModels = (v.responseModels && v.responseModels.length) ? v.responseModels.join(', ') : '未在流中返回';
@@ -2848,9 +3084,14 @@ function renderFpState(d) {
             <strong>${escapeHtml(rec.requestedModel)}</strong>
             <span style="color:var(--ink-2)">→ 指纹：${escapeHtml(pred)}${escapeHtml(prob)}</span>
           </div>
-          <span style="color:var(--ink-3);font-size:12px">${escapeHtml(rec.email)} · ${rec.count}轮/${rec.effort} · ${escapeHtml(rec.exitIp || '—')} · ${ts}</span>
+          <span ${getAccountNote(rec.email) ? `title="${escapeHtml(rec.email)}"` : ''} style="color:var(--ink-3);font-size:12px">${escapeHtml(formatAccountDisplay(rec.email))} · ${rec.count}轮/${rec.effort} · ${escapeHtml(rec.exitIp || '—')} · ${ts}</span>
         </div>`;
     }).join('');
+  }
+  const nextFpSig = hist.map((r) => `${r.accountFile || ''}|${r.email || ''}|${r.checkedAt || 0}|${r.verdict?.level || ''}|${r.verdict?.label || ''}`).join(';');
+  if (nextFpSig !== fpHistorySig) {
+    fpHistorySig = nextFpSig;
+    if (!editingNoteFile) renderAccounts();
   }
 }
 
@@ -2978,6 +3219,7 @@ setInterval(updateTotpTick, 1000);
 (async function init() {
   await loadStatus(true);
   loadIpConfig();
+  loadFingerprintStatus();
   if (statusData && statusData.accounts.length > 0) checkHealthAll();
 })();
 </script>
