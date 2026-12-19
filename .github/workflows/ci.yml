@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JS syntax
+        run: |
+          node --check src/server.mjs
+          node --check src/fingerprint.mjs
+      - name: Check Python syntax & run tests
+        run: |
+          python -m py_compile scripts/replace-ip.py scripts/migrate-vela-threads.py scripts/make-vela-ico.py
+          python tests/audit_and_test.py

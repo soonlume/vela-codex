@@ -1,0 +1,29 @@
+{
+  "name": "vela-codex-isolation",
+  "version": "2.0.0",
+  "description": "Local zero-reverse-proxy isolated launcher, multi-account health & value ledger, and lmfpd model fingerprint verifier for Codex Desktop on Windows.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "check": "node --check src/server.mjs && node --check src/fingerprint.mjs",
+    "test": "python tests/audit_and_test.py",
+    "build:icon": "python scripts/make-vela-ico.py assets/vela.ico"
+  },
+  "dependencies": {
+    "lmfpd-sdk": "^0.3.0"
+  },
+  "keywords": [
+    "codex",
+    "proxy-isolation",
+    "clash",
+    "mihomo",
+    "openwrt",
+    "lmfpd",
+    "totp"
+  ]
+}

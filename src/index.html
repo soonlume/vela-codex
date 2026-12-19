@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vela · Codex 原生隔离控制台</title>
+<link rel="icon" href="/favicon.ico" />
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --surface: #ffffff;
+    --surface-soft: #f8f9fb;
+    --ink: #111318;
+    --ink-2: #4b5563;
+    --ink-3: #8a94a6;
+    --line: rgba(17, 19, 24, 0.08);
+    --line-strong: rgba(17, 19, 24, 0.14);
+    --green: #059669;
+    --green-bg: #ecfdf5;
+    --green-btn: #10b981;
+    --green-btn-hover: #059669;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-btn: #ef4444;
+    --red-btn-hover: #dc2626;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --slate: #64748b;
+    --slate-bg: #f1f5f9;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 2px rgba(17, 19, 24, 0.04), 0 6px 20px rgba(17, 19, 24, 0.04);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 22px 40px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #1b1e26 0%, #090a0e 100%);
+    box-shadow: 0 4px 12px rgba(17, 19, 24, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .brand-title h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+    font-weight: 500;
+  }
+
+  .ip-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+  }
+  .ip-pill:hover { border-color: var(--line-strong); }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--slate);
+    flex-shrink: 0;
+  }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); }
+  .dot.err { background: var(--red); box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16); }
+  .dot.warn { background: var(--amber); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px 20px;
+    margin-bottom: 14px;
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .card-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-3);
+    letter-spacing: 0.02em;
+    margin-bottom: 10px;
+  }
+
+  /* Simple Proxy Pills */
+  .proxy-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .proxy-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 11px;
+    background: var(--surface-soft);
+    border: 1.5px solid var(--line);
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .proxy-chip:hover { background: #eef0f4; color: var(--ink); }
+  .proxy-chip.active {
+    background: var(--green-bg);
+    border-color: var(--green-btn);
+    color: #065f46;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.13);
+  }
+  .proxy-chip .chip-sub {
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.72;
+    font-family: Consolas, "Cascadia Mono", monospace;
+  }
+  .proxy-chip .chip-del {
+    margin-left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0.65;
+  }
+  .proxy-chip .chip-del:hover { opacity: 1; background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+  .proxy-chip.active .chip-del:hover { background: rgba(6, 95, 70, 0.14); color: #065f46; }
+
+  .status-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .status-headline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .status-meta {
+    font-size: 12.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 14px;
+    transition: background 0.15s ease, transform 0.08s ease, opacity 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-start { background: var(--green-btn); color: #fff; }
+  .btn-start:hover:not(:disabled) { background: var(--green-btn-hover); }
+
+  .btn-stop { background: var(--red-btn); color: #fff; }
+  .btn-stop:hover:not(:disabled) { background: var(--red-btn-hover); }
+
+  .btn-primary { background: var(--ink); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #262a34; }
+
+  .btn-soft {
+    background: var(--surface-soft);
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .btn-soft:hover:not(:disabled) { background: #eef0f4; }
+
+  .btn-danger-soft {
+    background: var(--red-bg);
+    color: var(--red);
+  }
+  .btn-danger-soft:hover:not(:disabled) { background: #fee2e2; }
+
+  .btn-sm {
+    padding: 6px 11px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+
+  /* Drawers */
+  .drawer {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .drawer.open { display: block; }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .drawer-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .input-row {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    font-size: 13px;
+    color: var(--ink);
+    font-family: Consolas, "Cascadia Mono", monospace;
+    outline: none;
+  }
+  .input-row:focus {
+    background: #fff;
+    border-color: var(--ink);
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+  .check-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-item input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+
+  .ip-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-meta-bar code {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .parsed-strip {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    gap: 8px;
+    flex-direction: column;
+  }
+  .parsed-strip.show { display: flex; }
+
+  .kv-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    background: var(--surface-soft);
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+  .kv-key { color: var(--ink-3); font-size: 12px; width: 58px; flex-shrink: 0; font-weight: 600; }
+  .kv-val {
+    flex: 1;
+    min-width: 0;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 13px;
+    word-break: break-all;
+    font-variant-numeric: tabular-nums;
+  }
+  .totp-big {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .banner {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .banner.show { display: flex; }
+  .banner.ok { background: var(--green-bg); color: var(--green); }
+  .banner.err { background: var(--red-bg); color: var(--red); }
+
+  /* Accounts Toolbar & List */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 18px 2px 10px;
+    flex-wrap: wrap;
+  }
+  .section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .account-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .acc-card {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 16px 20px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+  .acc-card.is-running {
+    border-color: #10b981;
+    background: linear-gradient(180deg, #f2fdf8 0%, #ffffff 38%);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15), 0 8px 22px rgba(16, 185, 129, 0.10);
+  }
+  .acc-card.is-mounted {
+    border-color: rgba(16, 185, 129, 0.68);
+    background: linear-gradient(180deg, #f8fefa 0%, #ffffff 36%);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.09);
+  }
+  .acc-card.is-banned { border-color: rgba(220, 38, 38, 0.42); background: #fffafa; }
+
+  .acc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .acc-email {
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ink);
+    word-break: break-all;
+    margin-bottom: 6px;
+  }
+
+  .badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.active { background: var(--green-bg); color: var(--green); }
+  .badge.standby { background: var(--slate-bg); color: var(--slate); }
+  .badge.plan { background: #f3f4f6; color: var(--ink-2); text-transform: uppercase; }
+  .badge.ok { background: var(--green-bg); color: var(--green); }
+  .badge.limited { background: var(--amber-bg); color: var(--amber); }
+  .badge.banned, .badge.expired { background: var(--red-bg); color: var(--red); }
+  .badge.network_error { background: var(--slate-bg); color: var(--slate); }
+
+  .quota-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 640px) { .quota-grid { grid-template-columns: 1fr; } }
+
+  .quota-item { display: flex; flex-direction: column; gap: 6px; }
+  .quota-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .quota-label { color: var(--ink-2); font-weight: 600; }
+  .quota-val { color: var(--ink); font-weight: 700; }
+
+  .bar-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    background: #ebedf2;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--green-btn);
+    transition: width 0.3s ease;
+  }
+  .bar-fill.warn { background: var(--amber); }
+  .bar-fill.low { background: var(--red-btn); }
+  .quota-sub { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+  .acc-error {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    background: var(--red-bg);
+    color: var(--red);
+    font-size: 12.5px;
+  }
+
+  /* Page Tabs */
+  .nav-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
+  }
+  .nav-tab {
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink-2);
+    background: transparent;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .nav-tab:hover { color: var(--ink); background: var(--surface-soft); }
+  .nav-tab.active {
+    background: var(--green-bg);
+    border-color: var(--green-btn);
+    color: #065f46;
+  }
+  .page-pane { display: none; }
+  .page-pane.active { display: block; }
+
+  /* Usage Value Ledger Summary */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+  }
+  @media (max-width: 760px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 480px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-item {
+    background: var(--surface-soft);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+  .kpi-val {
+    font-size: 19px;
+    font-weight: 750;
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-val.green { color: var(--green); }
+  .kpi-val.red { color: var(--red); }
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-cfg {
+    display: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .ledger-cfg.open { display: block; }
+  .ledger-row-card {
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 15px 18px;
+  }
+  .ledger-row-card.is-deleted { background: #fafbfc; border-color: rgba(100, 116, 139, 0.22); }
+  .ledger-row-card.is-banned { background: #fffafa; border-color: rgba(220, 38, 38, 0.28); }
+  .ledger-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    background: var(--surface-soft);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 640px) { .ledger-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .lm-item { display: flex; flex-direction: column; gap: 3px; }
+  .lm-k { color: var(--ink-3); font-size: 11.5px; font-weight: 600; }
+  .lm-v { color: var(--ink); font-size: 14px; font-weight: 700; }
+  .lm-v.green { color: var(--green); }
+  .lm-v.red { color: var(--red); }
+  .ledger-edit-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .mini-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .mini-input {
+    width: 92px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    font-size: 12.5px;
+    color: var(--ink);
+    font-family: Consolas, "Cascadia Mono", monospace;
+    outline: none;
+  }
+  .mini-input:focus { background: #fff; border-color: var(--ink); }
+  .mini-input.note { width: 170px; font-family: inherit; }
+
+  /* Fingerprint Checker (Page 3) */
+  .fp-select {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-soft);
+    font-size: 13px;
+    color: var(--ink);
+    font-family: inherit;
+    outline: none;
+  }
+  .fp-select:focus { background: #fff; border-color: var(--ink); }
+  .fp-verdict {
+    margin-top: 12px;
+    padding: 13px 16px;
+    border-radius: 13px;
+    border: 1.5px solid var(--line);
+    background: var(--surface-soft);
+  }
+  .fp-verdict.ok { background: var(--green-bg); border-color: rgba(16, 185, 129, 0.55); }
+  .fp-verdict.warn { background: var(--amber-bg); border-color: rgba(217, 119, 6, 0.45); }
+  .fp-verdict.bad { background: var(--red-bg); border-color: rgba(220, 38, 38, 0.48); }
+  .fp-verdict-title {
+    font-size: 15px;
+    font-weight: 750;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .fp-verdict.ok .fp-verdict-title { color: #065f46; }
+  .fp-verdict.warn .fp-verdict-title { color: #92400e; }
+  .fp-verdict.bad .fp-verdict-title { color: #991b1b; }
+  .fp-verdict-sub { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+  .fp-progress-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .fp-sample-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-rank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .fp-rank-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1.3fr) minmax(80px, 1.6fr) 74px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (max-width: 640px) { .fp-kv-grid { grid-template-columns: 1fr; } }
+  .fp-kv-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: var(--surface-soft);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .fp-kv-k { color: var(--ink-3); font-weight: 600; }
+  .fp-kv-v { color: var(--ink); font-family: Consolas, "Cascadia Mono", monospace; font-weight: 600; word-break: break-all; text-align: right; }
+  .fp-hist-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .acc-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+
+  /* Subtle optional footer for local reverse proxy */
+  .dsh-footer {
+    margin-top: 22px;
+    padding: 12px 16px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  .empty {
+    text-align: center;
+    padding: 36px 20px;
+    color: var(--ink-3);
+    font-size: 13.5px;
+  }
+
+  @keyframes vela-spin {
+    to { transform: rotate(360deg); }
+  }
+  .spinner {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid rgba(16, 185, 129, 0.22);
+    border-top-color: #10b981;
+    animation: vela-spin 0.72s linear infinite;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+  .spinner-btn {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    animation: vela-spin 0.68s linear infinite;
+    flex-shrink: 0;
+    display: inline-block;
+    opacity: 0.88;
+  }
+
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    color: var(--ink);
+    border: 1px solid var(--line-strong);
+    padding: 10px 15px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+    box-shadow: 0 8px 26px rgba(17, 19, 24, 0.12), 0 2px 6px rgba(17, 19, 24, 0.06);
+    z-index: 99;
+    max-width: min(460px, calc(100vw - 40px));
+  }
+  .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+  .toast.loading { border-color: rgba(16, 185, 129, 0.5); box-shadow: 0 8px 26px rgba(16, 185, 129, 0.15); }
+  .toast.ok { border-color: rgba(16, 185, 129, 0.45); }
+  .toast.err { border-color: rgba(220, 38, 38, 0.45); color: var(--red); }
+  .toast-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <defs>
+            <linearGradient id="silver" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFFFF" />
+              <stop offset="50%" stop-color="#D7DCE5" />
+              <stop offset="100%" stop-color="#8C96A8" />
+            </linearGradient>
+          </defs>
+          <path d="M12.6 2.5C12.6 2.5 18.8 8.7 19.2 17.5C15.8 16.3 12.8 16.2 10.6 17.1C11.9 12.5 12.2 7.2 12.6 2.5Z" fill="url(#silver)" />
+          <path d="M10.2 6.8C7.1 10.1 5.2 13.9 4.8 17.8C6.9 16.9 8.7 16.7 10.1 16.9C10.0 13.3 10.0 9.8 10.2 6.8Z" fill="url(#silver)" fill-opacity="0.62" />
+          <path d="M4.2 19.8C8.2 18.7 15.8 18.7 19.8 19.8" stroke="url(#silver)" stroke-width="1.5" stroke-linecap="round" />
+        </svg>
+      </div>
+      <div class="brand-title">
+        <h1>Vela</h1>
+        <span class="brand-sub">Codex 原生隔离控制台</span>
+      </div>
+    </div>
+
+    <div class="nav-tabs" role="tablist">
+      <button class="nav-tab active" id="tabConsole" onclick="switchPage('console')">控制台</button>
+      <button class="nav-tab" id="tabLedger" onclick="switchPage('ledger')">收益账本</button>
+      <button class="nav-tab" id="tabFingerprint" onclick="switchPage('fingerprint')">测指纹</button>
+    </div>
+
+    <div class="ip-pill" title="点击重新实测当前隔离出口 IP" onclick="refreshIp()">
+      <span class="dot" id="ipDot"></span>
+      <span id="ipText">核验隔离出口中...</span>
+    </div>
+  </div>
+
+  <!-- ==================== PAGE 1: CONSOLE ==================== -->
+  <div class="page-pane active" id="pageConsole">
+
+  <!-- Card 1: Ultra-Simple Proxy & Relay Switcher -->
+  <div class="card">
+    <div class="card-label">隔离代理通道（点一下秒切 · 全程硬熔断绝不回退主力出口）</div>
+    <div class="row-between">
+      <div class="proxy-strip" id="proxyStrip"></div>
+      <div class="btn-group">
+        <button class="btn-soft btn-sm" onclick="openDrawer('addProxyDrawer')">+ 添加代理</button>
+        <button class="btn-soft btn-sm" onclick="openDrawer('ipDrawer')">更换隔离 IP</button>
+      </div>
+    </div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="card-label" style="margin-bottom:8px">隔离前置中转线路（热切路由器 + Clash · 不断网 · 隔离出口 IP 不变）</div>
+      <div class="proxy-strip" id="relayStrip">
+        <span style="font-size:12px;color:var(--ink-3)">正在读取前置中转节点...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer A: Add Custom Proxy -->
+  <div class="drawer" id="addProxyDrawer">
+    <div class="drawer-head">
+      <h2>添加新隔离代理</h2>
+      <button class="btn-soft btn-sm" onclick="closeDrawers()">收起</button>
+    </div>
+    <div class="form-grid" style="margin-top:0">
+      <div class="field">
+        <label for="newProxyName">名称</label>
+        <input id="newProxyName" class="input-row" type="text" placeholder="例如：备用节点 / 公司 Clash" />
+      </div>
+      <div class="field">
+        <label for="newProxyUrl">HTTP 代理地址（支持带账密）</label>
+        <input id="newProxyUrl" class="input-row" type="text" placeholder="例如：http://127.0.0.1:7897 或 http://user:pass@ip:port" />
+      </div>
+    </div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn-primary btn-sm" id="btnSaveProxy" onclick="addCustomProxy()">保存并切换到此代理</button>
+      <span style="font-size:12px;color:var(--ink-3)">所有登录、原生 Codex、查额度都会自动走选中的代理</span>
+    </div>
+  </div>
+
+  <!-- Drawer B: One-Click Replace Isolated Residential IP -->
+  <div class="drawer" id="ipDrawer">
+    <div class="drawer-head">
+      <h2>一键更换隔离出口 IP（仅改隔离通道，绝不动受保护主力 IP）</h2>
+      <button class="btn-soft btn-sm" onclick="closeDrawers()">收起</button>
+    </div>
+    <div class="ip-meta-bar" id="ipCurrentMeta">
+      <span>正在读取当前隔离出口配置...</span>
+    </div>
+    <input
+      id="ipQuickPaste"
+      class="input-row"
+      type="text"
+      autocomplete="off"
+      placeholder="快捷粘贴：IP:端口、IP:端口:账号:密码、socks5://... 或直接粘贴 Webshare 表格整行"
+      oninput="parseProxyPaste()"
+    />
+    <div class="form-grid">
+      <div class="field">
+        <label for="ipHostInput">新代理 IP / Host</label>
+        <input id="ipHostInput" class="input-row" type="text" autocomplete="off" placeholder="例如 203.0.113.10" />
+      </div>
+      <div class="field">
+        <label for="ipPortInput">端口</label>
+        <input id="ipPortInput" class="input-row" type="text" autocomplete="off" placeholder="例如 1080" />
+      </div>
+      <div class="field">
+        <label for="ipUserInput">SOCKS5 用户名（留空沿用当前）</label>
+        <input id="ipUserInput" class="input-row" type="text" autocomplete="off" placeholder="Webshare 换 IP 通常不变，可留空" />
+      </div>
+      <div class="field">
+        <label for="ipPassInput">SOCKS5 密码（留空沿用当前）</label>
+        <input id="ipPassInput" class="input-row" type="password" autocomplete="new-password" placeholder="留空则沿用当前密码" />
+      </div>
+    </div>
+    <div class="check-row">
+      <label class="check-item">
+        <input id="chkSyncRouter" type="checkbox" checked />
+        <span>同步 OpenWrt / Nikki 路由器（可选 · 热重载不断网）</span>
+      </label>
+      <label class="check-item">
+        <input id="chkSyncClash" type="checkbox" checked />
+        <span>同步本机 Clash 配置（离线语法校验）</span>
+      </label>
+    </div>
+    <div class="btn-group" style="margin-top:14px">
+      <button class="btn-primary" id="btnApplyIp" onclick="applyNewIp()">一键替换并验真</button>
+      <button class="btn-soft" id="btnRollbackIp" onclick="rollbackIp()" style="display:none">回滚上一 IP</button>
+      <span style="font-size:12px;color:var(--ink-3)">写入前自动备份并校验语法，失败自动还原</span>
+    </div>
+    <div class="banner" id="ipResultBanner"><span id="ipResultMsg"></span></div>
+  </div>
+
+  <!-- Card 2: Native Isolated Codex Control -->
+  <div class="card">
+    <div class="row-between">
+      <div class="status-block">
+        <div class="status-headline">
+          <span class="dot" id="nativeDot"></span>
+          <span id="nativeTitle">正在检测隔离 Codex 状态...</span>
+        </div>
+        <div class="status-meta">
+          <span id="nativeAccountMeta">零反代官方原生直连 · 主力号零污染</span>
+          <span id="nativeExitMeta"></span>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button class="btn-start" id="btnLaunchNative" onclick="launchNative()">启动隔离 Codex</button>
+        <button class="btn-stop" id="btnStopNative" onclick="stopNative()" style="display:none">关闭 Codex</button>
+        <button class="btn-soft" id="btnRestoreMain" onclick="restoreMainCodex()" title="还原主力 auth.json 并按默认出口启动 Codex">切回主力号</button>
+        <button class="btn-primary" onclick="openDrawer('addAccountDrawer')">+ 添加新号</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Drawer C: Add Account (InPrivate Edge + Offline 2FA) -->
+  <div class="drawer" id="addAccountDrawer">
+    <div class="drawer-head">
+      <h2>添加隔离新号（真 Edge 无痕直登 · 绝不白屏 · 内置离线 2FA）</h2>
+      <button class="btn-soft btn-sm" onclick="closeDrawers()">收起</button>
+    </div>
+    <input
+      id="kamiInput"
+      class="input-row"
+      type="text"
+      autocomplete="off"
+      placeholder="可选：粘贴卡密 邮箱----密码----2FA密钥，自动拆分并实时算 6 位验证码"
+      oninput="parseKami()"
+    />
+    <div class="parsed-strip" id="parsedStrip">
+      <div class="kv-line">
+        <span class="kv-key">账号</span>
+        <span class="kv-val" id="pEmail">—</span>
+        <button class="btn-soft btn-sm" onclick="copyText(parsed.email, '已复制账号')">复制</button>
+      </div>
+      <div class="kv-line">
+        <span class="kv-key">密码</span>
+        <span class="kv-val" id="pPass">—</span>
+        <button class="btn-soft btn-sm" onclick="copyText(parsed.pass, '已复制密码')">复制</button>
+      </div>
+      <div class="kv-line" id="totpRow" style="display:none">
+        <span class="kv-key">2FA 码</span>
+        <span class="kv-val">
+          <span class="totp-big" id="pTotp" onclick="copyText(currentTotp, '已复制 2FA 验证码')">------</span>
+          <span style="margin-left:10px;font-size:12px;color:var(--ink-3)" id="pTotpRem">剩余 --s</span>
+        </span>
+        <button class="btn-primary btn-sm" onclick="copyText(currentTotp, '已复制 2FA 验证码')">复制码</button>
+      </div>
+    </div>
+    <div class="btn-group" style="margin-top:14px">
+      <button class="btn-start" id="btnLoginStart" onclick="startLogin()">启动隔离无痕登录</button>
+      <button class="btn-danger-soft" id="btnLoginCancel" onclick="cancelLogin()" style="display:none">取消登录</button>
+      <span id="loginProxyHint" style="font-size:12px;color:var(--ink-3)">强制走当前选中隔离代理，绝不沾主力出口</span>
+    </div>
+    <div class="banner" id="loginBanner">
+      <span id="loginMsg"></span>
+      <button class="btn-soft btn-sm" id="btnCopyAuthUrl" style="display:none" onclick="copyText(lastAuthUrl, '已复制授权链接')">复制链接</button>
+    </div>
+  </div>
+
+  <!-- Accounts List -->
+  <div class="toolbar">
+    <span class="section-title">隔离账号库（点击卡片即可零反代原生启动）</span>
+    <button class="btn-soft btn-sm" id="btnCheckAll" onclick="checkHealthAll()">一键体检 / 查额度</button>
+  </div>
+  <div class="account-list" id="accountList">
+    <div class="card empty">正在加载账号列表...</div>
+  </div>
+
+  <!-- Subtle Optional Local Reverse Proxy Strip -->
+  <div class="dsh-footer" id="cpaFooter">
+    <span><strong>可选 · 本地兼容反代</strong>（平时保持关闭即可；仅需给第三方工具提供本地 OpenAI 兼容端口时再开）：<strong id="dshStateText">已关闭</strong></span>
+    <button class="btn-soft btn-sm" id="btnDshToggle" onclick="toggleDshProxy()">开启反代</button>
+  </div>
+  </div> <!-- /#pageConsole -->
+
+  <!-- ==================== PAGE 2: VALUE & PROFIT LEDGER ==================== -->
+  <div class="page-pane" id="pageLedger">
+    <div class="card">
+      <div class="row-between">
+        <div class="card-label" style="margin-bottom:0">账号收益与成本总账（永久保留所有添加、封禁与删除过的账号）</div>
+        <div class="btn-group">
+          <button class="btn-soft btn-sm" id="btnLedgerSync" onclick="checkHealthAll()">同步最新额度</button>
+          <button class="btn-primary btn-sm" onclick="toggleLedgerPanel('ledgerAddForm')">+ 补录历史号</button>
+          <button class="btn-soft btn-sm" onclick="toggleLedgerPanel('ledgerCfg')">口径设置</button>
+          <button class="btn-danger-soft btn-sm" id="btnResetLedger" onclick="resetLedgerAll()">清空账本</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-item">
+          <span class="kpi-label">净收益（产出 − 成本）</span>
+          <span class="kpi-val green" id="kpiNetCny">¥0.00</span>
+          <span class="kpi-sub" id="kpiNetSub">折合 $0.00</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">官方等值总产出</span>
+          <span class="kpi-val" id="kpiCny">¥0.00</span>
+          <span class="kpi-sub" id="kpiUsd">$0.00 · 0.00 周</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">账号总投入成本</span>
+          <span class="kpi-val" id="kpiCostCny">¥0.00</span>
+          <span class="kpi-sub" id="kpiAccCount">共 0 个账号</span>
+        </div>
+        <div class="kpi-item">
+          <span class="kpi-label">Plus 官方折算口径</span>
+          <span class="kpi-val" id="kpiPerWeek">$4.67 / 周</span>
+          <span class="kpi-sub" id="kpiFormula">$20/月 ÷ 4.29 次/月</span>
+        </div>
+      </div>
+
+      <!-- Collapsible Settings Panel -->
+      <div class="ledger-cfg" id="ledgerCfg">
+        <div class="form-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0">
+          <div class="field">
+            <label for="cfgMonthlyUsd">Plus 官方月费 (USD)</label>
+            <input id="cfgMonthlyUsd" class="input-row" type="number" step="1" min="1" value="20" />
+          </div>
+          <div class="field">
+            <label for="cfgWeeksPerMonth">每月周额度刷新次数</label>
+            <input id="cfgWeeksPerMonth" class="input-row" type="number" step="0.01" min="1" value="4.29" />
+          </div>
+          <div class="field">
+            <label for="cfgFxRate">参考汇率 (1 USD = ¥)</label>
+            <input id="cfgFxRate" class="input-row" type="number" step="0.05" min="1" value="7.25" />
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:10px">
+          <button class="btn-soft btn-sm" onclick="setWeeksPreset(30/7)">30天自然月 (4.29周)</button>
+          <button class="btn-soft btn-sm" onclick="setWeeksPreset(4)">整数口径 (4.00周)</button>
+          <button class="btn-primary btn-sm" style="margin-left:auto" onclick="saveLedgerSettings()">保存口径</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Add Historical Account Panel -->
+      <div class="ledger-cfg" id="ledgerAddForm">
+        <div class="form-grid" style="margin-top:0">
+          <div class="field">
+            <label for="addLedgerEmail">历史账号邮箱 / 名称</label>
+            <input id="addLedgerEmail" class="input-row" type="text" placeholder="例如 old-acc@icloud.com 或 12月第1个号" />
+          </div>
+          <div class="field">
+            <label for="addLedgerCost">买入成本 (¥ 人民币)</label>
+            <input id="addLedgerCost" class="input-row" type="number" step="0.5" min="0" placeholder="例如 25" />
+          </div>
+          <div class="field">
+            <label for="addLedgerWeeks">已用周额度（如用满 1 周填 1，用一半填 0.5）</label>
+            <input id="addLedgerWeeks" class="input-row" type="number" step="0.05" min="0" placeholder="例如 1.2" />
+          </div>
+          <div class="field">
+            <label for="addLedgerNote">备注（可选）</label>
+            <input id="addLedgerNote" class="input-row" type="text" placeholder="例如 已删 / 已封号 / 某店铺购买" />
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:10px">
+          <button class="btn-primary btn-sm" onclick="addHistoricalLedgerAccount()">记入账本</button>
+          <button class="btn-soft btn-sm" onclick="toggleLedgerPanel('ledgerAddForm')">收起</button>
+          <span style="font-size:12px;color:var(--ink-3)">补录的账号默认标记为「已移出」，自动并入总成本与净收益计算</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span class="section-title" id="ledgerListTitle">全部历史账号明细（添加过 / 封过 / 删过均保留）</span>
+    </div>
+    <div class="account-list" id="ledgerAccountList">
+      <div class="card empty">正在加载账本数据...</div>
+    </div>
+  </div> <!-- /#pageLedger -->
+
+  <!-- ==================== PAGE 3: MODEL FINGERPRINT & DEGRADE CHECK ==================== -->
+  <div class="page-pane" id="pageFingerprint">
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <div class="card-label" style="margin-bottom:3px">模型指纹与降智检测（lmfpd-sdk 数字指纹 + 官方响应头双验真）</div>
+          <div style="font-size:12px;color:var(--ink-3)" id="fpMetaLine">全程强制经本地隔离桥发出，绝不回退主力出口 · 仅手动单次检测，不自动轮询</div>
+        </div>
+        <div class="btn-group">
+          <button class="btn-start" id="btnFpStart" onclick="startFingerprintCheck()">开始测指纹</button>
+          <button class="btn-stop" id="btnFpCancel" style="display:none" onclick="cancelFingerprintCheck()">硬停止</button>
+        </div>
+      </div>
+
+      <div class="form-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px">
+        <div class="field">
+          <label for="fpAccountSelect">检测账号</label>
+          <select id="fpAccountSelect" class="fp-select"></select>
+        </div>
+        <div class="field">
+          <label for="fpModelSelect">目标模型</label>
+          <select id="fpModelSelect" class="fp-select"></select>
+        </div>
+        <div class="field">
+          <label for="fpCountSelect">采样轮数</label>
+          <select id="fpCountSelect" class="fp-select">
+            <option value="1" selected>快速 1 轮（省额度 · 初步排查 + 响应头验真）</option>
+            <option value="3">校准 3 轮（完整 lmfpd 闭集置信度 · 并发 3 路）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fpEffortSelect">推理强度</label>
+          <select id="fpEffortSelect" class="fp-select">
+            <option value="low" selected>低（最快最省额度）</option>
+            <option value="medium">中</option>
+            <option value="high">高（贴近日常配置，耗时更长）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="banner" id="fpStatusBanner">
+        <span id="fpStatusMsg" style="display:inline-flex;align-items:center;gap:8px"></span>
+      </div>
+      <div class="fp-progress-list" id="fpProgressList" style="display:none"></div>
+    </div>
+
+    <div id="fpResultCard" style="display:none">
+      <div class="card">
+        <div class="card-label" style="margin-bottom:4px">最近一次双验真结果</div>
+        <div class="fp-verdict" id="fpVerdictBox">
+          <div class="fp-verdict-title" id="fpVerdictTitle">—</div>
+          <div class="fp-verdict-sub" id="fpVerdictSub">—</div>
+        </div>
+
+        <div style="margin-top:16px">
+          <div class="card-label" style="margin-bottom:6px">官方响应头与路由信号（codex_state_monitor 口径）</div>
+          <div class="fp-kv-grid" id="fpHeaderGrid"></div>
+        </div>
+
+        <div style="margin-top:16px">
+          <div class="card-label" style="margin-bottom:6px" id="fpRankLabel">lmfpd 数字指纹候选排名</div>
+          <div class="fp-rank-list" id="fpRankList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span class="section-title">检测历史记录（最近 20 条）</span>
+      <button class="btn-soft btn-sm" onclick="clearFpHistory()">清空历史</button>
+    </div>
+    <div class="account-list" id="fpHistoryList">
+      <div class="card empty">暂无指纹检测记录，选好账号和模型点「开始测指纹」。</div>
+    </div>
+  </div> <!-- /#pageFingerprint -->
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="toast-icon" id="toastIcon"></span>
+  <span id="toastText"></span>
+</div>
+
+<script>
+let statusData = null;
+let ipConfigData = null;
+let ledgerData = null;
+let healthMap = {};
+let parsed = { email: '', pass: '', secret: '' };
+let currentTotp = '';
+let lastAuthUrl = '';
+let pendingDelete = {};
+let pendingLedgerDelete = {};
+let pendingResetLedger = false;
+let activePage = 'console';
+let loginPollTimer = null;
+let fpData = null;
+let fpPollTimer = null;
+let busyState = { launchFile: '', launchAny: false, checkAll: false, checkFile: '' };
+
+function switchPage(page) {
+  activePage = ['ledger', 'fingerprint'].includes(page) ? page : 'console';
+  document.getElementById('pageConsole').classList.toggle('active', activePage === 'console');
+  document.getElementById('pageLedger').classList.toggle('active', activePage === 'ledger');
+  document.getElementById('pageFingerprint').classList.toggle('active', activePage === 'fingerprint');
+  document.getElementById('tabConsole').classList.toggle('active', activePage === 'console');
+  document.getElementById('tabLedger').classList.toggle('active', activePage === 'ledger');
+  document.getElementById('tabFingerprint').classList.toggle('active', activePage === 'fingerprint');
+  if (activePage === 'ledger') {
+    api('/api/ledger').then((d) => { ledgerData = d; renderLedger(); }).catch(() => {});
+  } else if (activePage === 'fingerprint') {
+    loadFingerprintStatus();
+  }
+}
+
+function jumpToFingerprint(file) {
+  switchPage('fingerprint');
+  if (file) {
+    const sel = document.getElementById('fpAccountSelect');
+    if (sel) sel.value = file;
+    jumpToFingerprint._pendingFile = file;
+  }
+}
+
+const ICON_OK = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/><path d="M5 8.2L7 10.2L11.2 6" stroke="#059669" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_ERR = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/><path d="M8 4.8V8.6M8 11.2H8.01" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/></svg>';
+const ICON_SPIN = '<span class="spinner"></span>';
+
+function toast(msg, tone = 'ok') {
+  const el = document.getElementById('toast');
+  const icon = document.getElementById('toastIcon');
+  const txt = document.getElementById('toastText');
+  txt.textContent = msg;
+  icon.innerHTML = tone === 'loading' ? ICON_SPIN : tone === 'err' ? ICON_ERR : ICON_OK;
+  el.className = `toast show ${tone}`;
+  clearTimeout(toast._t);
+  if (tone !== 'loading') {
+    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+}
+
+function toastLoading(msg) {
+  toast(msg, 'loading');
+}
+
+async function copyText(txt, okMsg) {
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast(okMsg || '已复制');
+  } catch {
+    toast('复制失败，请手动选中');
+  }
+}
+
+async function api(p, opts = {}) {
+  const res = await fetch(p, { headers: { 'Content-Type': 'application/json' }, ...opts });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeAttr(s) {
+  return String(s ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+function safeClassToken(s, fallback = 'standby') {
+  const tok = String(s || '').trim().toLowerCase();
+  return /^[a-z0-9_-]+$/.test(tok) ? tok : fallback;
+}
+
+function fmtDuration(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const parts = [];
+  if (d) parts.push(`${d}天`);
+  if (h || d) parts.push(`${h}小时`);
+  parts.push(`${m}分`);
+  return parts.join(' ');
+}
+function fmtTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts * 1000);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/* ==================== Drawers ==================== */
+function closeDrawers() {
+  ['addProxyDrawer', 'ipDrawer', 'addAccountDrawer'].forEach((id) => {
+    document.getElementById(id).classList.remove('open');
+  });
+}
+function openDrawer(targetId) {
+  const target = document.getElementById(targetId);
+  const willOpen = !target.classList.contains('open');
+  closeDrawers();
+  if (willOpen) {
+    target.classList.add('open');
+    if (targetId === 'ipDrawer') loadIpConfig();
+  }
+}
+
+/* ==================== Render ==================== */
+function renderIp(ipCheck) {
+  const dot = document.getElementById('ipDot');
+  const text = document.getElementById('ipText');
+  if (!ipCheck) return;
+  if (!ipCheck.ok) {
+    dot.className = 'dot err';
+    text.textContent = `${ipCheck.proxyName || '当前代理'} 未通`;
+  } else if (!ipCheck.safe) {
+    dot.className = 'dot err';
+    text.textContent = `熔断：与主力 ${ipCheck.ip} 串台！`;
+  } else {
+    dot.className = 'dot ok';
+    text.textContent = `${ipCheck.proxyName} · ${ipCheck.ip} · 安全`;
+  }
+}
+
+function renderProxies() {
+  const strip = document.getElementById('proxyStrip');
+  const ps = statusData && statusData.proxies;
+  if (!ps || !ps.items) return;
+  strip.innerHTML = ps.items.map((item) => {
+    const active = item.id === ps.activeId;
+    const delBtn = !item.builtin
+      ? `<span class="chip-del" title="删除此代理" onclick="event.stopPropagation(); deleteProxy('${escapeAttr(item.id)}')">×</span>`
+      : '';
+    return `
+      <div class="proxy-chip ${active ? 'active' : ''}" onclick="selectProxy('${escapeAttr(item.id)}')">
+        <span>${escapeHtml(item.name)}</span>
+        <span class="chip-sub">${escapeHtml(item.display)}</span>
+        ${delBtn}
+      </div>`;
+  }).join('');
+
+  const cur = ps.items.find((x) => x.id === ps.activeId);
+  if (cur) {
+    document.getElementById('loginProxyHint').textContent = `强制走「${cur.name}」(${cur.display})，绝不沾主力出口`;
+  }
+}
+
+function renderStatus() {
+  if (!statusData) return;
+  renderProxies();
+  if (statusData.ipCheck) renderIp(statusData.ipCheck);
+
+  const nc = statusData.nativeCodex || {};
+  const isIsoRun = Boolean(nc.running && nc.isolatedProxy && !nc.isMainAccount);
+  document.getElementById('nativeDot').className = isIsoRun ? 'dot ok' : (nc.running ? 'dot warn' : 'dot');
+  if (isIsoRun) {
+    document.getElementById('nativeTitle').textContent = '原生隔离 Codex 运行中（已保留全部原项目）';
+  } else if (nc.running && nc.isMainAccount) {
+    document.getElementById('nativeTitle').textContent = '当前为官方主力号运行中';
+  } else if (nc.running && !nc.isolatedProxy && !nc.isMainAccount) {
+    document.getElementById('nativeTitle').textContent = '提醒：检测到裸开的 Codex，请从下方重新隔离启动';
+  } else {
+    document.getElementById('nativeTitle').textContent = '原生隔离 Codex 未启动';
+  }
+  document.getElementById('btnLaunchNative').style.display = isIsoRun ? 'none' : 'inline-flex';
+  document.getElementById('btnStopNative').style.display = nc.running ? 'inline-flex' : 'none';
+  document.getElementById('btnRestoreMain').disabled = Boolean(nc.isMainAccount);
+  document.getElementById('btnRestoreMain').textContent = nc.isMainAccount ? '已是主力号' : '切回主力号';
+
+  if (nc.isMainAccount) {
+    document.getElementById('nativeAccountMeta').textContent = `当前挂载：主力号 ${nc.email || ''} · 共用原 .codex 目录（全部项目与历史完整保留）`;
+  } else if (nc.email) {
+    document.getElementById('nativeAccountMeta').textContent = `当前挂载：${nc.email}（主力凭证已离线锁存保险箱 · 全部原项目完整可见）`;
+  } else {
+    document.getElementById('nativeAccountMeta').textContent = '零反代原生直连 · 共用原 .codex 目录保留全部项目与历史';
+  }
+  document.getElementById('nativeExitMeta').textContent = isIsoRun && nc.exitIp ? `隔离出口 ${nc.exitIp}` : '';
+
+  const meta = (statusData && statusData.meta) || {};
+  const cpaPort = meta.cpaPort || 8317;
+  const dshRunning = Boolean(statusData.dshProxy && statusData.dshProxy.running);
+  document.getElementById('dshStateText').textContent = dshRunning ? `运行中 (127.0.0.1:${cpaPort})` : (meta.cpaEnabled ? '已关闭' : '未配置（可选）');
+  const cpaBtn = document.getElementById('btnDshToggle');
+  cpaBtn.textContent = dshRunning ? '停止反代' : '开启反代';
+  cpaBtn.disabled = !dshRunning && !meta.cpaEnabled;
+
+  renderLoginState(statusData.login);
+  if (statusData.ledger) {
+    ledgerData = statusData.ledger;
+    renderLedger();
+  }
+  renderAccounts();
+}
+
+function fmtDateShort(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function renderLedger() {
+  if (!ledgerData || !ledgerData.totals || !ledgerData.settings) return;
+  const t = ledgerData.totals;
+  const s = ledgerData.settings;
+
+  const netEl = document.getElementById('kpiNetCny');
+  const sign = t.netProfitCny >= 0 ? '+' : '-';
+  netEl.textContent = `${sign}¥${Math.abs(t.netProfitCny).toFixed(2)}`;
+  netEl.className = `kpi-val ${t.netProfitCny >= 0 ? 'green' : 'red'}`;
+  const roiTxt = t.roiRatio !== null ? ` · 回本率 ${(t.roiRatio * 100).toFixed(0)}%` : ' · 请在下方填成本';
+  document.getElementById('kpiNetSub').textContent = `折合 ${sign}$${Math.abs(t.netProfitUsd).toFixed(2)}${roiTxt}`;
+
+  document.getElementById('kpiCny').textContent = `¥${t.cnyValue.toFixed(2)}`;
+  document.getElementById('kpiUsd').textContent = `$${t.usdValue.toFixed(2)} · ${t.weeksUsed.toFixed(2)} 周 (${(t.monthEquivalent * 100).toFixed(1)}%月卡)`;
+
+  document.getElementById('kpiCostCny').textContent = `¥${t.costCny.toFixed(2)}`;
+  document.getElementById('kpiAccCount').textContent = `共 ${t.accountCount} 个号（在库 ${t.activeCount} · 移出 ${t.deletedCount}${t.bannedCount ? ` · 封号 ${t.bannedCount}` : ''}）`;
+
+  document.getElementById('kpiPerWeek').textContent = `$${s.usdPerWeek.toFixed(2)} / 周`;
+  document.getElementById('kpiFormula').textContent = `$${s.monthlyUsd}/月 ÷ ${s.weeksPerMonth.toFixed(2)} 次/月（≈ ¥${s.cnyPerWeek.toFixed(1)}/周）`;
+
+  const tabBtn = document.getElementById('tabLedger');
+  if (tabBtn) tabBtn.textContent = `收益账本 (${t.accountCount})`;
+
+  const cfgOpen = document.getElementById('ledgerCfg').classList.contains('open');
+  if (!cfgOpen) {
+    document.getElementById('cfgMonthlyUsd').value = s.monthlyUsd;
+    document.getElementById('cfgWeeksPerMonth').value = Number(s.weeksPerMonth.toFixed(2));
+    document.getElementById('cfgFxRate').value = s.fxRate;
+  }
+
+  const listWrap = document.getElementById('ledgerAccountList');
+  const rows = ledgerData.accountList || [];
+  if (!rows.length) {
+    listWrap.innerHTML = '<div class="card empty">账本暂无记录，点右上角「同步最新额度」或「+ 补录历史号」开始记录。</div>';
+    return;
+  }
+
+  listWrap.innerHTML = rows.map((item, idx) => {
+    const lifecycleBadge = item.lifecycle === 'banned_deleted'
+      ? '<span class="badge banned">已封号 · 已删除</span>'
+      : item.lifecycle === 'banned'
+        ? '<span class="badge banned">已封号</span>'
+        : item.lifecycle === 'deleted'
+          ? '<span class="badge standby">已删除（留档）</span>'
+          : '<span class="badge active">在库使用中</span>';
+    const cardCls = `ledger-row-card ${item.isBanned ? 'is-banned' : item.isDeleted ? 'is-deleted' : ''}`;
+    const nSign = item.netProfitCny >= 0 ? '+' : '-';
+    const netCls = item.netProfitCny >= 0 ? 'green' : 'red';
+    const delConfirm = pendingLedgerDelete[item.key];
+    const dateMeta = [
+      item.addedAt ? `登记 ${fmtDateShort(item.addedAt)}` : '',
+      item.deletedAt ? `移出 ${fmtDateShort(item.deletedAt)}` : '',
+      item.cycleCount > 0 ? `自动记录 ${item.cycleCount} 周周期` : '暂无自动体检周数',
+    ].filter(Boolean).join(' · ');
+
+    return `
+      <div class="${cardCls}">
+        <div class="row-between">
+          <div>
+            <div class="acc-email" style="margin-bottom:5px">${escapeHtml(item.email)}</div>
+            <div class="badges">
+              ${lifecycleBadge}
+              <span class="badge plan">${escapeHtml(item.planType || 'plus')}</span>
+              <span style="font-size:11.5px;color:var(--ink-3)">${escapeHtml(dateMeta)}</span>
+            </div>
+          </div>
+          <button class="btn-danger-soft btn-sm" onclick="deleteLedgerRecord('${escapeAttr(item.key)}')">${delConfirm ? '确认抹除？' : '移出账本'}</button>
+        </div>
+
+        <div class="ledger-metrics">
+          <div class="lm-item">
+            <span class="lm-k">累计已用周额度</span>
+            <span class="lm-v">${item.weeksUsed.toFixed(2)} 周${item.manualExtraWeeks > 0 ? ` (含补录 ${item.manualExtraWeeks})` : ''}</span>
+          </div>
+          <div class="lm-item">
+            <span class="lm-k">官方等值产出</span>
+            <span class="lm-v">¥${item.cnyValue.toFixed(2)} ($${item.usdValue.toFixed(2)})</span>
+          </div>
+          <div class="lm-item">
+            <span class="lm-k">账号买入成本</span>
+            <span class="lm-v">¥${item.costCny.toFixed(2)}</span>
+          </div>
+          <div class="lm-item">
+            <span class="lm-k">单号净收益</span>
+            <span class="lm-v ${netCls}">${nSign}¥${Math.abs(item.netProfitCny).toFixed(2)}</span>
+          </div>
+        </div>
+
+        <div class="ledger-edit-bar">
+          <label class="mini-field">
+            <span>成本 ¥</span>
+            <input id="lCost_${idx}" class="mini-input" type="number" step="0.5" min="0" value="${item.costCny}" onkeydown="if(event.key==='Enter') saveLedgerRow('${escapeAttr(item.email)}', ${idx})" />
+          </label>
+          <label class="mini-field">
+            <span>补录周数</span>
+            <input id="lExtra_${idx}" class="mini-input" type="number" step="0.05" min="0" value="${item.manualExtraWeeks}" onkeydown="if(event.key==='Enter') saveLedgerRow('${escapeAttr(item.email)}', ${idx})" />
+          </label>
+          <label class="mini-field">
+            <span>备注</span>
+            <input id="lNote_${idx}" class="mini-input note" type="text" placeholder="来源/批次等" value="${escapeHtml(item.note)}" onkeydown="if(event.key==='Enter') saveLedgerRow('${escapeAttr(item.email)}', ${idx})" />
+          </label>
+          <button class="btn-primary btn-sm" style="margin-left:auto" onclick="saveLedgerRow('${escapeAttr(item.email)}', ${idx})">保存成本</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function toggleLedgerPanel(panelId) {
+  ['ledgerCfg', 'ledgerAddForm'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (id === panelId) el.classList.toggle('open');
+    else el.classList.remove('open');
+  });
+  if (panelId === 'ledgerCfg' && ledgerData && ledgerData.settings) {
+    document.getElementById('cfgMonthlyUsd').value = ledgerData.settings.monthlyUsd;
+    document.getElementById('cfgWeeksPerMonth').value = Number(ledgerData.settings.weeksPerMonth.toFixed(2));
+    document.getElementById('cfgFxRate').value = ledgerData.settings.fxRate;
+  }
+}
+
+function setWeeksPreset(val) {
+  document.getElementById('cfgWeeksPerMonth').value = Number(val.toFixed(4));
+}
+
+async function saveLedgerSettings() {
+  const monthlyUsd = Number(document.getElementById('cfgMonthlyUsd').value);
+  const weeksPerMonth = Number(document.getElementById('cfgWeeksPerMonth').value);
+  const fxRate = Number(document.getElementById('cfgFxRate').value);
+  if (!monthlyUsd || !weeksPerMonth || !fxRate) return toast('请填写有效的正数参数', 'err');
+  try {
+    const r = await api('/api/ledger/settings', {
+      method: 'POST',
+      body: JSON.stringify({ monthlyUsd, weeksPerMonth, fxRate }),
+    });
+    ledgerData = r.ledger;
+    document.getElementById('ledgerCfg').classList.remove('open');
+    renderLedger();
+    toast('已更新金额估算口径', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function saveLedgerRow(email, idx) {
+  const costCny = Number(document.getElementById(`lCost_${idx}`).value || 0);
+  const manualExtraWeeks = Number(document.getElementById(`lExtra_${idx}`).value || 0);
+  const note = document.getElementById(`lNote_${idx}`).value.trim();
+  try {
+    const r = await api('/api/ledger/account', {
+      method: 'POST',
+      body: JSON.stringify({ email, costCny, manualExtraWeeks, note }),
+    });
+    ledgerData = r.ledger;
+    renderLedger();
+    toast(`已保存 ${email} 成本与收益核算`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function addHistoricalLedgerAccount() {
+  const email = document.getElementById('addLedgerEmail').value.trim();
+  const costCny = Number(document.getElementById('addLedgerCost').value || 0);
+  const manualExtraWeeks = Number(document.getElementById('addLedgerWeeks').value || 0);
+  const note = document.getElementById('addLedgerNote').value.trim();
+  if (!email) return toast('请填写历史账号邮箱或名称', 'err');
+  try {
+    const r = await api('/api/ledger/account', {
+      method: 'POST',
+      body: JSON.stringify({ email, costCny, manualExtraWeeks, note, status: 'deleted' }),
+    });
+    ledgerData = r.ledger;
+    document.getElementById('addLedgerEmail').value = '';
+    document.getElementById('addLedgerCost').value = '';
+    document.getElementById('addLedgerWeeks').value = '';
+    document.getElementById('addLedgerNote').value = '';
+    document.getElementById('ledgerAddForm').classList.remove('open');
+    renderLedger();
+    toast(`已补录历史账号「${email}」`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function deleteLedgerRecord(key) {
+  if (!pendingLedgerDelete[key]) {
+    pendingLedgerDelete[key] = true;
+    renderLedger();
+    setTimeout(() => {
+      if (pendingLedgerDelete[key]) { delete pendingLedgerDelete[key]; renderLedger(); }
+    }, 3500);
+    return;
+  }
+  delete pendingLedgerDelete[key];
+  try {
+    const r = await api('/api/ledger/delete', { method: 'POST', body: JSON.stringify({ key }) });
+    ledgerData = r.ledger;
+    renderLedger();
+    toast('已从账本移出该记录', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function resetLedgerAll() {
+  const btn = document.getElementById('btnResetLedger');
+  if (!pendingResetLedger) {
+    pendingResetLedger = true;
+    btn.textContent = '确认清空？';
+    setTimeout(() => {
+      if (pendingResetLedger) {
+        pendingResetLedger = false;
+        btn.textContent = '清空账本';
+      }
+    }, 3500);
+    return;
+  }
+  pendingResetLedger = false;
+  btn.textContent = '清空账本';
+  try {
+    const r = await api('/api/ledger/reset', { method: 'POST', body: JSON.stringify({}) });
+    ledgerData = r.ledger;
+    renderLedger();
+    toast('已清空累计账本', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+function renderAccounts() {
+  const wrap = document.getElementById('accountList');
+  const accounts = statusData ? statusData.accounts : [];
+  const nc = (statusData && statusData.nativeCodex) || {};
+  const isIsoRun = Boolean(nc.running && nc.isolatedProxy && !nc.isMainAccount);
+  const activeFile = !nc.isMainAccount ? (nc.file || '') : '';
+  const activeEmail = !nc.isMainAccount ? String(nc.email || '').toLowerCase() : '';
+
+  if (!accounts.length) {
+    wrap.innerHTML = '<div class="card empty">还没有隔离账号，点右上角「+ 添加新号」走无痕浏览器秒登一个。</div>';
+    return;
+  }
+
+  wrap.innerHTML = accounts.map((acc) => {
+    const h = healthMap[acc.file];
+    const matchesCurrent = Boolean(
+      (activeFile && activeFile === acc.file) ||
+      (activeEmail && String(acc.email || '').toLowerCase() === activeEmail)
+    );
+    const isRunning = isIsoRun && matchesCurrent;
+    const isMounted = !isRunning && matchesCurrent;
+    const isBanned = h && (h.state === 'banned' || h.state === 'expired');
+    const cardCls = `acc-card ${isRunning ? 'is-running' : isMounted ? 'is-mounted' : ''} ${isBanned ? 'is-banned' : ''}`;
+    const stateBadge = h
+      ? `<span class="badge ${safeClassToken(h.state)}">${escapeHtml(h.label)}</span>`
+      : `<span class="badge standby">未体检</span>`;
+
+    let bodyHtml = '';
+    if (h && (h.quota5h || h.quota7d)) {
+      const q5 = h.quota5h;
+      const q7 = h.quota7d;
+      const barCls = (pct) => pct <= 15 ? 'low' : pct <= 40 ? 'warn' : '';
+      bodyHtml = `
+        <div class="quota-grid">
+          <div class="quota-item">
+            <div class="quota-head">
+              <span class="quota-label">5 小时滑动窗口</span>
+              <span class="quota-val">${q5 ? `剩余 ${q5.leftPercent}%` : '—'}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill ${q5 ? barCls(q5.leftPercent) : ''}" style="width:${q5 ? q5.leftPercent : 0}%"></div></div>
+            <div class="quota-sub">${q5 ? `已用 ${q5.usedPercent}% · ${fmtDuration(q5.resetAfterSeconds)}后重置 (${fmtTime(q5.resetAt)})` : '无数据'}</div>
+          </div>
+          <div class="quota-item">
+            <div class="quota-head">
+              <span class="quota-label">7 天周限额</span>
+              <span class="quota-val">${q7 ? `剩余 ${q7.leftPercent}%` : '—'}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill ${q7 ? barCls(q7.leftPercent) : ''}" style="width:${q7 ? q7.leftPercent : 0}%"></div></div>
+            <div class="quota-sub">${q7 ? `已用 ${q7.usedPercent}% · ${fmtDuration(q7.resetAfterSeconds)}后重置 (${fmtTime(q7.resetAt)})` : '无数据'}</div>
+          </div>
+        </div>`;
+    } else if (h && h.state !== 'ok') {
+      bodyHtml = `<div class="acc-error">${escapeHtml(h.detail || h.label)}</div>`;
+    }
+
+    const delConfirm = pendingDelete[acc.file];
+    const isLaunchingThis = busyState.launchFile === acc.file;
+    const isCheckingThis = busyState.checkFile === acc.file || busyState.checkAll;
+    const launchBtnHtml = isLaunchingThis
+      ? '<span class="spinner-btn"></span>正在拉起...'
+      : (isRunning ? '重启此号 Codex' : '用此号原生启动 Codex');
+    const checkBtnHtml = isCheckingThis
+      ? '<span class="spinner-btn"></span>体检中...'
+      : '单独体检';
+
+    return `
+      <div class="${cardCls}">
+        <div class="acc-top">
+          <div>
+            <div class="acc-email">${escapeHtml(acc.email)}</div>
+            <div class="badges">
+              ${isRunning ? '<span class="badge active"><span class="dot ok" style="width:6px;height:6px;box-shadow:none"></span>当前使用中 · 原生运行</span>' : ''}
+              ${isMounted ? '<span class="badge active">当前已挂载（未启动）</span>' : ''}
+              <span class="badge plan">${escapeHtml((h && h.planType) || acc.planType || 'plus')}</span>
+              ${stateBadge}
+            </div>
+          </div>
+        </div>
+        ${bodyHtml}
+        <div class="acc-actions">
+          <button class="btn-start btn-sm" ${busyState.launchAny ? 'disabled' : ''} onclick="launchNative('${escapeAttr(acc.file)}')">${launchBtnHtml}</button>
+          <button class="btn-soft btn-sm" ${isCheckingThis ? 'disabled' : ''} onclick="checkHealthOne('${escapeAttr(acc.file)}')">${checkBtnHtml}</button>
+          <button class="btn-soft btn-sm" onclick="jumpToFingerprint('${escapeAttr(acc.file)}')">测指纹</button>
+          <button class="btn-danger-soft btn-sm" style="margin-left:auto" onclick="deleteAccount('${escapeAttr(acc.file)}')">${delConfirm ? '确认删除？' : '删除'}</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ==================== Actions ==================== */
+async function loadStatus(checkIp = false) {
+  try {
+    const prevIp = statusData && statusData.ipCheck;
+    statusData = await api(`/api/status${checkIp ? '?checkIp=1' : ''}`);
+    if (!checkIp && prevIp) statusData.ipCheck = prevIp;
+    renderStatus();
+  } catch (e) {
+    toast('刷新状态失败: ' + e.message);
+  }
+}
+
+async function refreshIp() {
+  document.getElementById('ipText').textContent = '重新实测隔离出口...';
+  await loadStatus(true);
+}
+
+async function selectProxy(id) {
+  if (statusData && statusData.proxies && statusData.proxies.activeId === id) {
+    return refreshIp();
+  }
+  document.getElementById('ipText').textContent = '切换并测出口...';
+  try {
+    const r = await api('/api/proxies/select', { method: 'POST', body: JSON.stringify({ id }) });
+    if (statusData) {
+      statusData.proxies = r.proxies;
+      statusData.ipCheck = r.ipCheck;
+      renderStatus();
+    }
+    toast(r.ipCheck && r.ipCheck.ok
+      ? `已切换「${r.ipCheck.proxyName}」，实测出口 ${r.ipCheck.ip}`
+      : `已切换代理（当前未连通，请确认路由器或 Clash 已开启）`);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function addCustomProxy() {
+  const name = document.getElementById('newProxyName').value.trim();
+  const url = document.getElementById('newProxyUrl').value.trim();
+  if (!name || !url) return toast('请填写代理名称和地址');
+  const btn = document.getElementById('btnSaveProxy');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/proxies/add', { method: 'POST', body: JSON.stringify({ name, url, activate: true }) });
+    document.getElementById('newProxyName').value = '';
+    document.getElementById('newProxyUrl').value = '';
+    closeDrawers();
+    if (statusData) {
+      statusData.proxies = r.proxies;
+      statusData.ipCheck = r.ipCheck;
+      renderStatus();
+    }
+    toast(r.ipCheck && r.ipCheck.ok ? `已添加并切换「${name}」（出口 ${r.ipCheck.ip}）` : `已添加「${name}」`);
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteProxy(id) {
+  try {
+    const r = await api('/api/proxies/delete', { method: 'POST', body: JSON.stringify({ id }) });
+    if (statusData) {
+      statusData.proxies = r.proxies;
+      renderStatus();
+    }
+    toast('已删除自定义代理');
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function launchNative(file) {
+  if (busyState.launchAny) return;
+  const targetFile = file || (statusData && statusData.accounts && statusData.accounts[0] && statusData.accounts[0].file) || '';
+  busyState.launchAny = true;
+  busyState.launchFile = targetFile;
+  const topBtn = document.getElementById('btnLaunchNative');
+  if (topBtn) {
+    topBtn.disabled = true;
+    topBtn.innerHTML = '<span class="spinner-btn"></span>正在拉起...';
+  }
+  renderAccounts();
+  toastLoading('正在核验隔离出口并拉起原生 Codex...');
+  try {
+    const r = await api('/api/native/launch', {
+      method: 'POST',
+      body: JSON.stringify(file ? { file } : {}),
+    });
+    await loadStatus(false);
+    toast(`原生隔离 Codex 已启动（${r.email} · 出口 ${r.ipCheck.ip}）`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    busyState.launchAny = false;
+    busyState.launchFile = '';
+    if (topBtn) {
+      topBtn.disabled = false;
+      topBtn.textContent = '启动隔离 Codex';
+    }
+    renderAccounts();
+  }
+}
+
+async function stopNative() {
+  toastLoading('正在关闭 Codex 桌面端...');
+  try {
+    await api('/api/native/stop', { method: 'POST' });
+    await loadStatus(false);
+    toast('已关闭 Codex 桌面端', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function restoreMainCodex() {
+  const btn = document.getElementById('btnRestoreMain');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-btn"></span>切回中...';
+  toastLoading('正在还原主力 auth.json 并按默认出口启动 Codex...');
+  try {
+    const r = await api('/api/native/restore-main', { method: 'POST', body: JSON.stringify({ launch: true }) });
+    await loadStatus(false);
+    toast(`已切回主力号（${r.email || '官方主力'}）并重新启动 Codex`, 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    renderStatus();
+  }
+}
+
+async function checkHealthAll() {
+  if (busyState.checkAll) return;
+  const btn = document.getElementById('btnCheckAll');
+  const btn2 = document.getElementById('btnLedgerSync');
+  busyState.checkAll = true;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-btn"></span>体检中...'; }
+  if (btn2) { btn2.disabled = true; btn2.innerHTML = '<span class="spinner-btn"></span>同步中...'; }
+  renderAccounts();
+  toastLoading('正在通过隔离通道体检所有账号与额度...');
+  try {
+    const r = await api('/api/health');
+    for (const item of r.results) healthMap[item.file] = item;
+    if (r.ledger) { ledgerData = r.ledger; renderLedger(); }
+    toast(`已完成 ${r.results.length} 个账号体检与额度刷新`, 'ok');
+  } catch (e) {
+    toast('体检失败: ' + e.message, 'err');
+  } finally {
+    busyState.checkAll = false;
+    if (btn) { btn.disabled = false; btn.textContent = '一键体检 / 查额度'; }
+    if (btn2) { btn2.disabled = false; btn2.textContent = '同步最新额度'; }
+    renderAccounts();
+  }
+}
+
+async function checkHealthOne(file) {
+  if (busyState.checkFile || busyState.checkAll) return;
+  busyState.checkFile = file;
+  renderAccounts();
+  toastLoading('正在体检该账号状态与剩余额度...');
+  try {
+    const r = await api(`/api/health?file=${encodeURIComponent(file)}`);
+    for (const item of r.results) healthMap[item.file] = item;
+    if (r.ledger) { ledgerData = r.ledger; renderLedger(); }
+    toast('体检完成，额度已刷新', 'ok');
+  } catch (e) {
+    toast('检测失败: ' + e.message, 'err');
+  } finally {
+    busyState.checkFile = '';
+    renderAccounts();
+  }
+}
+
+async function deleteAccount(file) {
+  if (!pendingDelete[file]) {
+    pendingDelete[file] = true;
+    renderAccounts();
+    setTimeout(() => {
+      if (pendingDelete[file]) { delete pendingDelete[file]; renderAccounts(); }
+    }, 3500);
+    return;
+  }
+  delete pendingDelete[file];
+  try {
+    await api('/api/account/delete', { method: 'POST', body: JSON.stringify({ file }) });
+    delete healthMap[file];
+    toast('已删除该账号凭证');
+    await loadStatus(false);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function toggleDshProxy() {
+  const running = Boolean(statusData && statusData.dshProxy && statusData.dshProxy.running);
+  try {
+    if (running) {
+      await api('/api/proxy/stop', { method: 'POST' });
+      toast('已关闭本地兼容反代');
+    } else {
+      const r = await api('/api/proxy/start', { method: 'POST' });
+      if (!r.started) throw new Error(r.error || '启动失败');
+      toast('已开启本地兼容反代');
+    }
+    await loadStatus(false);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+/* ==================== OAuth InPrivate Edge Login ==================== */
+function renderLoginState(lg) {
+  if (!lg) return;
+  const banner = document.getElementById('loginBanner');
+  const msg = document.getElementById('loginMsg');
+  const btnStart = document.getElementById('btnLoginStart');
+  const btnCancel = document.getElementById('btnLoginCancel');
+  const btnCopy = document.getElementById('btnCopyAuthUrl');
+
+  btnStart.disabled = lg.running;
+  btnCancel.style.display = lg.running ? 'inline-flex' : 'none';
+  lastAuthUrl = lg.authUrl || '';
+  btnCopy.style.display = lastAuthUrl ? 'inline-flex' : 'none';
+
+  if (lg.stage === 'idle' && !lg.message) {
+    banner.className = 'banner';
+    return;
+  }
+  const tone = lg.stage === 'done' ? 'ok' : lg.stage === 'error' ? 'err' : '';
+  banner.className = `banner show ${tone}`;
+  msg.textContent = lg.message;
+}
+
+async function startLogin() {
+  try {
+    const r = await api('/api/login/start', { method: 'POST' });
+    if (!r.ok) {
+      toast(r.error || '无法启动登录');
+      await loadStatus(false);
+      return;
+    }
+    renderLoginState(r.state);
+    clearInterval(loginPollTimer);
+    loginPollTimer = setInterval(async () => {
+      await loadStatus(false);
+      const lg = statusData && statusData.login;
+      if (!lg || !lg.running) {
+        clearInterval(loginPollTimer);
+        if (lg && lg.stage === 'done') {
+          toast('新号授权成功！正在自动体检额度...');
+          checkHealthAll();
+        }
+      }
+    }, 1500);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+async function cancelLogin() {
+  try {
+    await api('/api/login/cancel', { method: 'POST' });
+    clearInterval(loginPollTimer);
+    await loadStatus(false);
+  } catch (e) {
+    toast(e.message);
+  }
+}
+
+function renderRelayStrip(cfg) {
+  const strip = document.getElementById('relayStrip');
+  if (!strip) return;
+  const relays = (cfg && cfg.relays) || [];
+  const activeRelay = (cfg && cfg.current && cfg.current.dialerProxy) || '';
+  if (!relays.length) {
+    strip.innerHTML = '<span style="font-size:12px;color:var(--ink-3)">未检测到可用前置中转节点</span>';
+    return;
+  }
+  strip.innerHTML = relays.map((name) => {
+    const active = name === activeRelay;
+    return `
+      <div class="proxy-chip ${active ? 'active' : ''}" onclick="switchRelay('${escapeAttr(name)}')" title="点击将隔离住宅 IP 的前置中转热切换为此节点">
+        <span>${escapeHtml(name)}</span>
+      </div>`;
+  }).join('');
+}
+
+async function switchRelay(dialerProxy) {
+  if (ipConfigData && ipConfigData.current && ipConfigData.current.dialerProxy === dialerProxy) {
+    return refreshIp();
+  }
+  toastLoading(`正在热切换前置中转为「${dialerProxy}」...`);
+  document.getElementById('ipText').textContent = '热切前置中转中...';
+  try {
+    const r = await api('/api/ip/relay', {
+      method: 'POST',
+      body: JSON.stringify({
+        dialerProxy,
+        syncRouter: Boolean(ipConfigData && ipConfigData.routerEnabled),
+        syncClash: Boolean(!ipConfigData || ipConfigData.clashConfigured !== false),
+      }),
+    });
+    if (r.config) renderIpConfig(r.config);
+    if (r.ipCheck) {
+      if (statusData) statusData.ipCheck = r.ipCheck;
+      renderIp(r.ipCheck);
+    }
+    const okMsg = r.ipCheck && r.ipCheck.ok
+      ? `前置中转已切至「${dialerProxy}」，实测隔离出口 ${r.ipCheck.ip}`
+      : `前置中转已切至「${dialerProxy}」`;
+    toast(okMsg, 'ok');
+  } catch (e) {
+    toast('切换失败: ' + e.message, 'err');
+    await loadStatus(true);
+  }
+}
+
+/* ==================== Isolated IP Replace ==================== */
+function renderIpConfig(cfg) {
+  ipConfigData = cfg;
+  renderRelayStrip(cfg);
+  const meta = document.getElementById('ipCurrentMeta');
+  const btnRb = document.getElementById('btnRollbackIp');
+  const chkRouter = document.getElementById('chkSyncRouter');
+  const chkClash = document.getElementById('chkSyncClash');
+  if (cfg) {
+    if (!cfg.routerEnabled) { chkRouter.checked = false; chkRouter.disabled = true; }
+    else { chkRouter.disabled = false; if (cfg.upstreamMode === 'clash') chkRouter.checked = false; }
+    if (cfg.clashConfigured === false) { chkClash.checked = false; chkClash.disabled = true; }
+    else { chkClash.disabled = false; }
+  }
+
+  if (cfg && cfg.current) {
+    const c = cfg.current;
+    meta.innerHTML =
+      `<span>当前配置：<code>${escapeHtml(c.host)}:${escapeHtml(c.port)}</code> · 账号 <code>${escapeHtml(c.username)}</code> · 密码 <code>${escapeHtml(c.passwordMasked || '已配置')}</code></span>` +
+      `<span>节点 <code>${escapeHtml(c.nodeName)}</code> → ${escapeHtml(c.dialerProxy || '直连')}</span>`;
+  } else {
+    meta.textContent = '尚未在 vela.config.json 中配置 Clash 隔离节点或路由器（可手动配置后使用一键换 IP）';
+  }
+  if (cfg && cfg.backup && cfg.backup.host && cfg.backup.port) {
+    btnRb.style.display = 'inline-flex';
+    btnRb.textContent = `回滚上一 IP (${cfg.backup.host}:${cfg.backup.port})`;
+  } else {
+    btnRb.style.display = 'none';
+  }
+}
+
+async function loadIpConfig() {
+  try { renderIpConfig(await api('/api/ip/config')); }
+  catch (e) { document.getElementById('ipCurrentMeta').textContent = '读取配置失败: ' + e.message; }
+}
+
+function parseProxyPaste() {
+  const raw = document.getElementById('ipQuickPaste').value.trim();
+  if (!raw) return;
+  let host = '', port = '', user = '', pass = '';
+  if (/^(?:socks5h?|https?):\/\//i.test(raw)) {
+    try {
+      const u = new URL(raw);
+      host = u.hostname || ''; port = u.port || '';
+      user = decodeURIComponent(u.username || '');
+      pass = decodeURIComponent(u.password || '');
+    } catch {}
+  } else if (/^[^\s:]+:\d{1,5}(?::[^\s:]+:[^\s:]+)?$/.test(raw)) {
+    const parts = raw.split(':');
+    host = parts[0] || ''; port = parts[1] || ''; user = parts[2] || ''; pass = parts[3] || '';
+  } else {
+    const cols = raw.split(/[\t ]+/).filter(Boolean);
+    if (cols.length >= 2 && /^\d{1,5}$/.test(cols[1])) {
+      host = cols[0]; port = cols[1];
+      if (cols.length >= 4 && !/^(working|failed|minute|hour|second|us|united)$/i.test(cols[2])) {
+        user = cols[2]; pass = cols[3];
+      }
+    }
+  }
+  if (host) document.getElementById('ipHostInput').value = host;
+  if (port) document.getElementById('ipPortInput').value = port;
+  if (user) document.getElementById('ipUserInput').value = user;
+  if (pass) document.getElementById('ipPassInput').value = pass;
+}
+
+function showIpBanner(tone, text) {
+  const banner = document.getElementById('ipResultBanner');
+  banner.className = `banner show ${tone || ''}`;
+  document.getElementById('ipResultMsg').textContent = text;
+}
+
+async function applyNewIp() {
+  const host = document.getElementById('ipHostInput').value.trim();
+  const port = document.getElementById('ipPortInput').value.trim();
+  const username = document.getElementById('ipUserInput').value.trim();
+  const password = document.getElementById('ipPassInput').value.trim();
+  const syncRouter = document.getElementById('chkSyncRouter').checked;
+  const syncClash = document.getElementById('chkSyncClash').checked;
+  if (!host || !port) return toast('请填写新代理 IP 和端口（或上方快捷粘贴）');
+
+  const btn = document.getElementById('btnApplyIp');
+  btn.disabled = true;
+  btn.textContent = '正在校验并热重载...';
+  showIpBanner('', '正在备份、写入并校验新隔离 IP，请稍候...');
+  try {
+    const r = await api('/api/ip/replace', {
+      method: 'POST',
+      body: JSON.stringify({ host, port, username, password, syncRouter, syncClash }),
+    });
+    if (r.config) renderIpConfig(r.config);
+    if (r.ipCheck) {
+      if (statusData) statusData.ipCheck = r.ipCheck;
+      renderIp(r.ipCheck);
+    }
+    const notes = [];
+    if (r.router) notes.push(`路由器：${r.router.message}`);
+    if (r.clash) notes.push(`Clash：${r.clash.message}`);
+    if (r.ipCheck) {
+      notes.push(r.ipCheck.ok && r.ipCheck.safe
+        ? `实测出口：${r.ipCheck.ip}${r.matched ? '（与目标一致 · 安全）' : '（安全）'}`
+        : '出口验真未通（可点「回滚上一 IP」）');
+    }
+    showIpBanner(r.ipCheck && r.ipCheck.ok && r.ipCheck.safe ? 'ok' : '', notes.join(' ｜ '));
+    toast(r.matched ? `隔离出口已切换为 ${r.ipCheck.ip}` : '隔离 IP 已更新');
+    document.getElementById('ipQuickPaste').value = '';
+    document.getElementById('ipPassInput').value = '';
+  } catch (e) {
+    showIpBanner('err', `替换失败（原配置已保留）：${e.message}`);
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '一键替换并验真';
+  }
+}
+
+async function rollbackIp() {
+  const syncRouter = document.getElementById('chkSyncRouter').checked;
+  const syncClash = document.getElementById('chkSyncClash').checked;
+  const btn = document.getElementById('btnRollbackIp');
+  btn.disabled = true;
+  showIpBanner('', '正在回滚上一隔离 IP 并热重载...');
+  try {
+    const r = await api('/api/ip/rollback', { method: 'POST', body: JSON.stringify({ syncRouter, syncClash }) });
+    if (r.config) renderIpConfig(r.config);
+    if (r.ipCheck) {
+      if (statusData) statusData.ipCheck = r.ipCheck;
+      renderIp(r.ipCheck);
+    }
+    const note = r.ipCheck && r.ipCheck.ok ? `实测出口已恢复为 ${r.ipCheck.ip}` : '配置已回滚';
+    showIpBanner('ok', `回滚成功：${note}`);
+    toast(note);
+  } catch (e) {
+    showIpBanner('err', `回滚失败：${e.message}`);
+    toast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ==================== Model Fingerprint Checker (lmfpd-sdk + Headers) ==================== */
+function renderFpSelectors() {
+  const accSel = document.getElementById('fpAccountSelect');
+  const modSel = document.getElementById('fpModelSelect');
+  if (!accSel || !modSel) return;
+
+  const accounts = (statusData && statusData.accounts) || [];
+  const prevAcc = jumpToFingerprint._pendingFile || accSel.value || ((statusData && statusData.nativeCodex && statusData.nativeCodex.file) || '');
+  jumpToFingerprint._pendingFile = '';
+  accSel.innerHTML = accounts.length
+    ? accounts.map((a) => `<option value="${escapeHtml(a.file)}">${escapeHtml(a.email)}</option>`).join('')
+    : '<option value="">（无可用隔离账号）</option>';
+  if (prevAcc && accounts.some((a) => a.file === prevAcc)) accSel.value = prevAcc;
+
+  const models = (fpData && fpData.models) || [];
+  const prevMod = modSel.value || 'gpt-6.3-astra';
+  modSel.innerHTML = models.map((m) => `<option value="${escapeHtml(m.slug)}">${escapeHtml(m.displayName)} (${escapeHtml(m.slug)})</option>`).join('');
+  if (prevMod && models.some((m) => m.slug === prevMod)) modSel.value = prevMod;
+}
+
+function renderFpState(d) {
+  fpData = d;
+  renderFpSelectors();
+
+  const meta = document.getElementById('fpMetaLine');
+  if (meta) {
+    const bridgeTxt = (statusData && statusData.meta && statusData.meta.bridgeUrl) || '本地隔离桥';
+    const bankInfo = d.bankBuiltAt
+      ? `指纹库构建：${String(d.bankBuiltAt).slice(0, 10)}`
+      : (d.bankCached ? '本地指纹库已就绪' : '首次运行自动下载 ~7.3MB 指纹库至本地 data/ 目录');
+    meta.textContent = `全程强制经 ${bridgeTxt} 隔离桥发出，绝不回退主力出口 · ${bankInfo}`;
+  }
+
+  const btnStart = document.getElementById('btnFpStart');
+  const btnCancel = document.getElementById('btnFpCancel');
+  btnStart.disabled = Boolean(d.running);
+  btnStart.innerHTML = d.running ? '<span class="spinner-btn"></span>检测中...' : '开始测指纹';
+  btnCancel.style.display = d.running ? 'inline-flex' : 'none';
+
+  const banner = document.getElementById('fpStatusBanner');
+  const msg = document.getElementById('fpStatusMsg');
+  if (d.stage === 'idle' && !d.message) {
+    banner.className = 'banner';
+  } else {
+    const tone = d.stage === 'done'
+      ? (d.result && d.result.verdict.level === 'ok' ? 'ok' : d.result && d.result.verdict.level === 'bad' ? 'err' : '')
+      : (d.stage === 'error' ? 'err' : '');
+    banner.className = `banner show ${tone}`;
+    msg.innerHTML = d.running
+      ? `<span class="spinner" style="width:13px;height:13px"></span><span>${escapeHtml(d.message)}</span>`
+      : escapeHtml(d.message || '');
+  }
+
+  const progWrap = document.getElementById('fpProgressList');
+  const samples = d.samples || [];
+  if (samples.length && (d.running || d.stage === 'probing' || d.stage === 'analyzing' || d.stage === 'error' || d.stage === 'cancelled')) {
+    progWrap.style.display = 'flex';
+    const stateLabels = {
+      queued: '排队中',
+      waiting: '等待首字…',
+      streaming: '流式采集中',
+      complete: '已完成',
+      truncated: '流提前结束',
+      failed: '失败',
+      cancelled: '已中止',
+    };
+    progWrap.innerHTML = samples.map((s, i) => `
+      <div class="fp-sample-row">
+        <span><strong>探针 #${i + 1}</strong> · ${escapeHtml(stateLabels[s.state] || s.state)}${s.error ? `（${escapeHtml(s.error.slice(0, 60))}）` : ''}</span>
+        <span>${s.expectedCount ? `数字 ${s.count}/${s.expectedCount}` : '准备中'}${typeof s.firstByteMs === 'number' ? ` · 首字 ${(s.firstByteMs / 1000).toFixed(2)}s` : ''}</span>
+      </div>`).join('');
+  } else {
+    progWrap.style.display = 'none';
+  }
+
+  const latest = d.result || ((d.history && d.history[0]) || null);
+  const resCard = document.getElementById('fpResultCard');
+  if (latest) {
+    resCard.style.display = 'block';
+    const v = latest.verdict || {};
+    const vLevel = ['ok', 'warn', 'bad'].includes(v.level) ? v.level : 'warn';
+    document.getElementById('fpVerdictBox').className = `fp-verdict ${vLevel}`;
+    document.getElementById('fpVerdictTitle').textContent = `${v.label || '检测完成'}（${latest.requestedModel} · ${latest.count} 轮 · ${latest.effort}）`;
+    document.getElementById('fpVerdictSub').textContent = `${v.summary || ''}  [账号：${latest.email} · 出口：${latest.exitIp || '—'}${latest.avgFirstByteMs !== null ? ` · 平均首字 ${(latest.avgFirstByteMs / 1000).toFixed(2)}s` : ''}]`;
+
+    const h = latest.headers || {};
+    const actualModels = (v.responseModels && v.responseModels.length) ? v.responseModels.join(', ') : '未在流中返回';
+    const safetyTxt = h.safetyBufferingFasterModel
+      ? `备选策略: ${h.safetyBufferingFasterModel}（需结合指纹排名判断是否实际切换）`
+      : (String(h.safetyBufferingEnabled || '').toLowerCase() === 'true' ? 'enabled=true（无备选模型）' : '未触发');
+    const turnStateTxt = h.turnStatePreview || '未下发';
+    const kv = [
+      ['请求模型', latest.requestedModel],
+      ['流内返回模型', actualModels],
+      ['安全降级路由头', safetyTxt],
+      ['turn-state 长度', turnStateTxt],
+      ['套餐 / 活跃限额', `${h.planType || '—'} / ${h.activeLimit || '—'}`],
+      ['限额占用快照', (h.primaryUsedPct || h.secondaryUsedPct) ? `5h ${h.primaryUsedPct || '-'}% · 7d ${h.secondaryUsedPct || '-'}%` : '—'],
+      ['请求 ID', h.requestId || '—'],
+      ['Cloudflare 节点', h.cfRay || '—'],
+    ];
+    document.getElementById('fpHeaderGrid').innerHTML = kv.map(([k, val]) => `
+      <div class="fp-kv-item"><span class="fp-kv-k">${escapeHtml(k)}</span><span class="fp-kv-v">${escapeHtml(val)}</span></div>`).join('');
+
+    const an = latest.analysis;
+    const rankLabel = document.getElementById('fpRankLabel');
+    const rankWrap = document.getElementById('fpRankList');
+    if (an && an.top5 && an.top5.length) {
+      rankLabel.textContent = `lmfpd 数字指纹候选排名（${an.decision === 'scored' ? '3 轮已校准' : an.decision === 'partial' ? '单/非满轮初步排名' : an.decision} · 有效样本 ${an.usedOutputs}/${latest.count}）`;
+      const maxScore = Math.max(...an.top5.map((r) => Math.abs(r.score || 0)), 1);
+      rankWrap.innerHTML = an.top5.map((r, idx) => {
+        const isProb = typeof r.probability === 'number';
+        const pct = isProb ? Math.max(2, Math.min(100, r.probability * 100)) : Math.max(6, Math.min(100, ((r.score || 0) / maxScore) * 100));
+        const isReq = String(r.model || '').toLowerCase() === String(latest.requestedModel || '').toLowerCase()
+          || (String(r.model || '') === 'gpt-6-astra' && ['gpt-6-astra', 'gpt-6.1-sol'].includes(String(latest.requestedModel || '').toLowerCase()));
+        const valText = isProb ? `${(r.probability * 100).toFixed(1)}%` : `${Number(r.score || 0).toFixed(2)}`;
+        return `
+          <div class="fp-rank-row">
+            <span style="color:var(--ink-3);font-weight:700">#${idx + 1}</span>
+            <span style="font-weight:${isReq ? 750 : 500};color:${isReq ? 'var(--green)' : 'var(--ink)'};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.display_name || r.model)}${isReq ? ' ★' : ''}</span>
+            <div class="bar-track"><div class="bar-fill ${idx === 0 && !isReq ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
+            <span style="text-align:right;font-weight:650">${valText}</span>
+          </div>`;
+      }).join('');
+    } else {
+      rankLabel.textContent = 'lmfpd 数字指纹候选排名';
+      rankWrap.innerHTML = '<div style="font-size:12.5px;color:var(--ink-3)">无有效序列可供指纹评分。</div>';
+    }
+  } else {
+    resCard.style.display = 'none';
+  }
+
+  const histWrap = document.getElementById('fpHistoryList');
+  const hist = d.history || [];
+  if (!hist.length) {
+    histWrap.innerHTML = '<div class="card empty">暂无指纹检测记录，选好账号和模型点「开始测指纹」。</div>';
+  } else {
+    histWrap.innerHTML = hist.map((rec) => {
+      const dt = new Date(rec.checkedAt);
+      const pad = (n) => String(n).padStart(2, '0');
+      const ts = `${dt.getMonth() + 1}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+      const badgeCls = rec.verdict?.level === 'ok' ? 'ok' : rec.verdict?.level === 'bad' ? 'banned' : 'limited';
+      const pred = rec.analysis?.predictionName || '—';
+      const prob = typeof rec.analysis?.probability === 'number' ? ` (${(rec.analysis.probability * 100).toFixed(1)}%)` : '';
+      return `
+        <div class="fp-hist-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="badge ${badgeCls}">${escapeHtml(rec.verdict?.label || '完成')}</span>
+            <strong>${escapeHtml(rec.requestedModel)}</strong>
+            <span style="color:var(--ink-2)">→ 指纹：${escapeHtml(pred)}${escapeHtml(prob)}</span>
+          </div>
+          <span style="color:var(--ink-3);font-size:12px">${escapeHtml(rec.email)} · ${rec.count}轮/${rec.effort} · ${escapeHtml(rec.exitIp || '—')} · ${ts}</span>
+        </div>`;
+    }).join('');
+  }
+}
+
+async function loadFingerprintStatus() {
+  try {
+    const d = await api('/api/fingerprint/status');
+    renderFpState(d);
+    if (d.running && !fpPollTimer) {
+      fpPollTimer = setInterval(pollFingerprint, 900);
+    }
+  } catch (e) {
+    toast('加载指纹状态失败: ' + e.message, 'err');
+  }
+}
+
+async function pollFingerprint() {
+  try {
+    const d = await api('/api/fingerprint/status');
+    renderFpState(d);
+    if (!d.running) {
+      clearInterval(fpPollTimer);
+      fpPollTimer = null;
+      if (d.stage === 'done' && d.result) {
+        toast(`测指纹完成：${d.result.verdict.label}`, d.result.verdict.level === 'bad' ? 'err' : 'ok');
+      } else if (d.stage === 'error') {
+        toast(`测指纹失败：${d.error || d.message}`, 'err');
+      }
+    }
+  } catch {}
+}
+
+async function startFingerprintCheck() {
+  const file = document.getElementById('fpAccountSelect').value;
+  const model = document.getElementById('fpModelSelect').value;
+  const count = Number(document.getElementById('fpCountSelect').value || 1);
+  const effort = document.getElementById('fpEffortSelect').value || 'low';
+  if (!file) return toast('请先选择一个隔离账号', 'err');
+
+  toastLoading(`正在通过隔离通道测 ${model} 指纹...`);
+  try {
+    const r = await api('/api/fingerprint/start', {
+      method: 'POST',
+      body: JSON.stringify({ file, model, count, effort }),
+    });
+    renderFpState(r.state);
+    clearInterval(fpPollTimer);
+    fpPollTimer = setInterval(pollFingerprint, 900);
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function cancelFingerprintCheck() {
+  try {
+    const r = await api('/api/fingerprint/cancel', { method: 'POST' });
+    renderFpState(r.state);
+    toast('已发送中止指令', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function clearFpHistory() {
+  try {
+    await api('/api/fingerprint/history/clear', { method: 'POST' });
+    await loadFingerprintStatus();
+    toast('已清空指纹历史记录', 'ok');
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+/* ==================== Offline TOTP (RFC 6238, WebCrypto HMAC-SHA1) ==================== */
+function base32ToBytes(str) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = str.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0, val = 0;
+  const out = [];
+  for (const ch of clean) {
+    val = (val << 5) | alphabet.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+async function computeTotp(secret) {
+  const keyBytes = base32ToBytes(secret);
+  if (!keyBytes.length) return '';
+  const step = Math.floor(Date.now() / 1000 / 30);
+  const buf = new ArrayBuffer(8);
+  const view = new DataView(buf);
+  view.setUint32(0, Math.floor(step / 0x100000000));
+  view.setUint32(4, step >>> 0);
+  const cryptoKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, buf));
+  const offset = sig[sig.length - 1] & 0x0f;
+  const code = (((sig[offset] & 0x7f) << 24) | (sig[offset + 1] << 16) | (sig[offset + 2] << 8) | sig[offset + 3]) % 1000000;
+  return String(code).padStart(6, '0');
+}
+function parseKami() {
+  const raw = document.getElementById('kamiInput').value.trim();
+  const strip = document.getElementById('parsedStrip');
+  if (!raw) { parsed = { email: '', pass: '', secret: '' }; strip.classList.remove('show'); return; }
+  const parts = raw.split(/\s*(?:----+|---|\||\t)\s*/).filter(Boolean);
+  parsed = { email: parts[0] || '', pass: parts[1] || '', secret: (parts[2] || '').replace(/\s+/g, '') };
+  document.getElementById('pEmail').textContent = parsed.email || '—';
+  document.getElementById('pPass').textContent = parsed.pass ? '•'.repeat(Math.min(16, parsed.pass.length)) : '—';
+  document.getElementById('totpRow').style.display = parsed.secret ? 'flex' : 'none';
+  strip.classList.add('show');
+  updateTotpTick();
+}
+async function updateTotpTick() {
+  if (!parsed.secret) return;
+  try {
+    const rem = 30 - (Math.floor(Date.now() / 1000) % 30);
+    currentTotp = await computeTotp(parsed.secret);
+    document.getElementById('pTotp').textContent = currentTotp ? `${currentTotp.slice(0, 3)} ${currentTotp.slice(3)}` : '无效密钥';
+    document.getElementById('pTotpRem').textContent = `剩余 ${rem}s`;
+  } catch {
+    document.getElementById('pTotp').textContent = '密钥格式异常';
+  }
+}
+setInterval(updateTotpTick, 1000);
+
+(async function init() {
+  await loadStatus(true);
+  loadIpConfig();
+  if (statusData && statusData.accounts.length > 0) checkHealthAll();
+})();
+</script>
+</body>
+</html>

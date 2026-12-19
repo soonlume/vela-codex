@@ -1,0 +1,29 @@
+# Local configuration (contains your private IPs / router creds / paths)
+vela.config.json
+*.local.json
+
+# Runtime state, account tokens, ledgers, backups
+data/
+.runtime/
+auth/
+auth-standby/
+codex-main-backup/
+lmfpd-data/
+proxies.json
+usage-ledger.json
+fingerprint-history.json
+native-state.json
+last-ip-backup.json
+config.yaml
+*.bak
+*.bak-*
+*.log
+.env
+.env.*
+
+# Dependencies & caches
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

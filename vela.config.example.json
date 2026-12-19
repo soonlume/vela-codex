@@ -1,0 +1,46 @@
+{
+  "host": "127.0.0.1",
+  "port": 18317,
+  "bridgeHost": "127.0.0.1",
+  "bridgePort": 17898,
+  "mainProtectedIp": "",
+  "mainProtectedNode": "",
+  "codexHome": "",
+  "dataDir": "./data",
+  "tempDir": "",
+  "cliProxyApi": {
+    "enabled": false,
+    "exePath": "",
+    "configPath": "",
+    "port": 8317
+  },
+  "defaultProxies": [
+    {
+      "id": "clash",
+      "name": "Local Clash",
+      "url": "http://127.0.0.1:17899",
+      "builtin": true
+    }
+  ],
+  "clash": {
+    "profilePath": "",
+    "dir": "",
+    "mihomoBin": "",
+    "listenerName": "codex-isolated",
+    "preferredRelays": []
+  },
+  "router": {
+    "enabled": false,
+    "host": "",
+    "port": 22,
+    "user": "root",
+    "password": "",
+    "apiPort": 9090,
+    "apiToken": "",
+    "proPath": "/etc/nikki/profiles/pro.yaml",
+    "runPath": "/etc/nikki/run/config.yaml",
+    "mihomoBin": "mihomo",
+    "backupDir": "/tmp",
+    "knownHostsPath": ""
+  }
+}
