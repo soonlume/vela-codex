@@ -201,6 +201,38 @@ def test_secret_and_pii_scan():
     print("[PASS] Zero-leak secret & PII scan across all repository files")
 
 
+def test_docs_and_skill_integrity():
+    required = [
+        "AGENTS.md",
+        "docs/GUIDE.md",
+        "docs/SECURITY.md",
+        "skills/vela-setup/SKILL.md",
+        "skills/vela-setup/references/clash-template.yaml",
+        "skills/vela-setup/references/account-onboarding.md",
+    ]
+    for rel in required:
+        fp = os.path.join(REPO_ROOT, rel)
+        assert os.path.exists(fp) and os.path.getsize(fp) > 100, f"Missing or empty doc: {rel}"
+
+    with open(os.path.join(REPO_ROOT, "skills", "vela-setup", "SKILL.md"), "r", encoding="utf-8") as f:
+        skill_txt = f.read()
+    assert skill_txt.startswith("---\n"), "SKILL.md must start with YAML frontmatter"
+    fm = skill_txt.split("---\n", 2)[1]
+    assert "name: vela-setup" in fm and "description:" in fm, "SKILL.md frontmatter missing name/description"
+
+    # Verify relative markdown links inside docs/GUIDE.md, README.md, AGENTS.md, and SKILL.md resolve locally
+    link_re = re.compile(r"\]\((\./[^)#]+|\.\./[^)#]+)\)")
+    for rel in ("README.md", "README.en.md", "AGENTS.md", "docs/GUIDE.md", "skills/vela-setup/SKILL.md", "skills/vela-setup/references/account-onboarding.md"):
+        fp = os.path.join(REPO_ROOT, rel)
+        base = os.path.dirname(fp)
+        with open(fp, "r", encoding="utf-8") as f:
+            txt = f.read()
+        for m in link_re.finditer(txt):
+            target = os.path.normpath(os.path.join(base, m.group(1)))
+            assert os.path.exists(target), f"Broken relative link in {rel}: {m.group(1)} -> {target}"
+    print("[PASS] AGENTS.md, human GUIDE.md, and vela-setup Skill integrity & link checks")
+
+
 def test_ico_generation_and_json_validity():
     for jf in ("package.json", "vela.config.example.json"):
         with open(os.path.join(REPO_ROOT, jf), "r", encoding="utf-8") as f:
@@ -219,6 +251,7 @@ if __name__ == "__main__":
     test_syntax()
     test_replace_ip_flow_and_block_yaml()
     test_fingerprint_verdict_logic()
+    test_docs_and_skill_integrity()
     test_ico_generation_and_json_validity()
     test_secret_and_pii_scan()
     print("ALL_CHECKS_PASSED")

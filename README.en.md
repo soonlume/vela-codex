@@ -2,7 +2,7 @@
 
 **Zero-reverse-proxy isolated launcher, multi-account quota value ledger, and `lmfpd` model fingerprint verifier for Codex Desktop on Windows.**
 
-> 🇨🇳 **完整中文文档请见：[README.md](./README.md)** · 安全说明见：[docs/SECURITY.md](./docs/SECURITY.md)
+> 🇨🇳 **中文完整文档：[README.md](./README.md)** · **Beginner Walkthrough (Chinese): [docs/GUIDE.md](./docs/GUIDE.md)** · **AI Agent Setup Skill: [skills/vela-setup/SKILL.md](./skills/vela-setup/SKILL.md)** · [AGENTS.md](./AGENTS.md) · [Security Policy](./docs/SECURITY.md)
 
 ## Why Vela?
 

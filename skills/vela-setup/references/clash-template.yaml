@@ -1,0 +1,27 @@
+# Minimal isolated Clash / Mihomo listener snippet for Vela 2.0
+# Merge these entries into your existing profile YAML (do NOT replace your main nodes/groups).
+
+listeners:
+  - name: codex-isolated
+    type: mixed
+    port: 17899
+    listen: 127.0.0.1
+    proxy: 'Isolated-Res'
+
+proxies:
+  # Keep your existing fast direct relay node (example placeholder below)
+  - name: 'Relay-HK'
+    type: hysteria2
+    server: relay.example.com
+    port: 443
+    password: 'replace-with-your-relay-password'
+
+  # Isolated residential exit node routed through Relay-HK
+  # After merging, Vela's "更换隔离 IP" drawer updates server/port/username/password in place.
+  - name: 'Isolated-Res'
+    type: socks5
+    server: 203.0.113.10
+    port: 1080
+    username: 'replace-with-your-socks-user'
+    password: 'replace-with-your-socks-pass'
+    dialer-proxy: 'Relay-HK'

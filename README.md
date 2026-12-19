@@ -3,7 +3,15 @@
 [![CI](https://img.shields.io/badge/CI-Windows%20Node%2022%20%2B%20Python%203.12-10b981?style=flat-square)](./.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111318?style=flat-square)](./LICENSE)
 
-> 🇬🇧 English summary: [README.en.md](./README.en.md) · 安全架构与威胁模型：[docs/SECURITY.md](./docs/SECURITY.md)
+> 🇬🇧 English summary: [README.en.md](./README.en.md) · **新手图文手册（给人读）：[docs/GUIDE.md](./docs/GUIDE.md)** · **Agent 配置 Skill（给 AI 读）：[skills/vela-setup/SKILL.md](./skills/vela-setup/SKILL.md)** · [AGENTS.md](./AGENTS.md) · [安全说明](./docs/SECURITY.md)
+
+## 两种上手方式（任选其一）
+
+- **给人读（手把手零基础教程）**：直接看 [docs/GUIDE.md](./docs/GUIDE.md) — 从配 Clash 独立通道、装 Vela、到**买号卡密解析 + 无痕 2FA 登录 + 填成本 + 测指纹**全流程大白话说明。
+- **给 AI Agent 读（一键自动帮你配）**：把下面这句话发给你的 Codex / Antigravity / Claude Code：
+  > 请先阅读 `https://github.com/soonlume/vela-codex/blob/main/skills/vela-setup/SKILL.md`，按步骤帮我部署并配置 Vela 2.0，并引导我完成隔离代理与新账号登录。
+
+---
 
 **Vela 2.0** 是面向 Windows 商店版 Codex Desktop（`OpenAI.Codex`）的本地轻量级控制台。它采用**零反代原生直连架构**：保留你现有的 `.codex` 项目、历史会话、MCP 与 Skills，同时通过本地熔断代理桥（`127.0.0.1:17898`）确保隔离账号的全部流量（包括 Electron Node 后台服务）严格走指定代理出口，绝不污染受保护的主力 IP。
 
@@ -85,7 +93,15 @@ vela/
 ├── tests/
 │   └── audit_and_test.py        # 语法校验、YAML/安全单元测试与敏感信息扫描
 ├── docs/
+│   ├── GUIDE.md                 # 面向人类的零基础部署与买号登录实操手册
 │   └── SECURITY.md              # 安全架构、威胁模型与自检清单
+├── skills/
+│   └── vela-setup/              # 独立干净的 AI Agent 部署与买号登录配置 Skill
+│       ├── SKILL.md
+│       └── references/
+│           ├── clash-template.yaml
+│           └── account-onboarding.md
+├── AGENTS.md                    # 面向 AI 编码 Agent 的仓库说明与红线规则
 ├── assets/
 │   └── vela.ico                 # 生成的应用图标
 ├── vela.config.example.json     # 脱敏配置模板（复制为 vela.config.json 后填写）
